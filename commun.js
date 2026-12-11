@@ -84,7 +84,8 @@ async function api(action, charge = {}) {
   try {
     r = await fetch(SERVEUR_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, ...charge }) });
   } catch (e) { throw new Error('Serveur injoignable. Réessaie dans un instant.'); }
-  const j = await r.json();
+  let j;
+  try { j = await r.json(); } catch (e) { throw new Error('Réponse illisible du serveur. Vérifie le déploiement Apps Script.'); }
   if (!j.ok) throw new Error(j.err || 'Erreur du serveur');
   return j;
 }

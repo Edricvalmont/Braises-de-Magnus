@@ -16,6 +16,11 @@ function doGet() {
 }
 
 function doPost(e) {
+  try { return traiter(e); }
+  catch (err) { return rep({ ok: false, err: 'Erreur du serveur : ' + err.message }); }
+}
+
+function traiter(e) {
   var q;
   try { q = JSON.parse(e.postData.contents); } catch (x) { return rep({ ok: false, err: 'Requête illisible' }); }
   var patron = verifMdp(q.mdp);
@@ -72,8 +77,31 @@ function verifMdp(m) {
   return !!vrai && typeof m === 'string' && m === vrai;
 }
 
+// Trouve la feuille Google des données. Si le script n'est pas attaché à une feuille,
+// il en crée une (« Les Braises de Magnus — données ») et la retrouve ensuite tout seul.
+function classeur() {
+  var ss = null;
+  try { ss = SpreadsheetApp.getActiveSpreadsheet(); } catch (x) { ss = null; }
+  if (ss) return ss;
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('ID_FEUILLE');
+  if (id) return SpreadsheetApp.openById(id);
+  ss = SpreadsheetApp.create('Les Braises de Magnus — données');
+  props.setProperty('ID_FEUILLE', ss.getId());
+  return ss;
+}
+
+// À lancer une fois depuis l'éditeur (bouton Exécuter) : autorise le script,
+// prépare la feuille « Journal » et affiche son adresse dans le journal d'exécution.
+function initialiser() {
+  var ss = classeur();
+  feuille();
+  Logger.log('Données enregistrées ici : ' + ss.getUrl());
+  Logger.log('Mot de passe défini : ' + (PropertiesService.getScriptProperties().getProperty('MDP_PATRON') ? 'oui' : 'NON, ajoute MDP_PATRON'));
+}
+
 function feuille() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = classeur();
   var f = ss.getSheetByName(FEUILLE);
   if (!f) {
     f = ss.insertSheet(FEUILLE);
