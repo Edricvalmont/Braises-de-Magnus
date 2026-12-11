@@ -12,6 +12,7 @@ async function connecter(mdp) {
   $('#ecran-connexion').classList.add('cache');
   $('#espace').classList.remove('cache');
   $('#deconnexion').classList.remove('cache');
+  $('#onglets').classList.remove('cache');
   await recharger();
 }
 function deconnecter() { sessionStorage.removeItem('braises_mdp'); location.reload(); }
@@ -314,6 +315,8 @@ function allerA(vue) {
   $$('#onglets [data-vue]').forEach(b => b.classList.toggle('actif', b.dataset.vue === vue));
   $$('.vue').forEach(v => v.classList.toggle('active', v.id === 'v-' + vue));
   if (location.hash !== '#' + vue) history.replaceState(null, '', '#' + vue);
+  const v = $('#v-' + vue);
+  if (v && v.getBoundingClientRect().top < 0) v.scrollIntoView({ behavior: 'smooth' });
 }
 
 function init() {

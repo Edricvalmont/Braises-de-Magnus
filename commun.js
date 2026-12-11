@@ -206,16 +206,17 @@ function calculer(evts) {
 
 function chercherEmploye(S, nom) { return S.employes[cle(nom)] || null; }
 
-// Petites braises qui montent dans le bandeau
-function allumerBraises(conteneur, nb = 18) {
+// Petites étincelles qui scintillent dans la bannière
+function allumerBraises(conteneur, nb = 22) {
   if (!conteneur || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   for (let i = 0; i < nb; i++) {
     const b = document.createElement('i');
     b.className = 'braise';
     b.style.left = (Math.random() * 100) + '%';
-    b.style.animationDelay = (-Math.random() * 9) + 's';
-    b.style.animationDuration = (6 + Math.random() * 6) + 's';
-    const t = 2 + Math.random() * 3; b.style.width = b.style.height = t + 'px';
+    b.style.top = (Math.random() * 100) + '%';
+    b.style.animationDelay = (-Math.random() * 6) + 's';
+    b.style.animationDuration = (3 + Math.random() * 5) + 's';
+    const t = 1.5 + Math.random() * 2.5; b.style.width = b.style.height = t + 'px';
     conteneur.appendChild(b);
   }
 }
