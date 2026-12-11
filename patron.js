@@ -130,7 +130,7 @@ function dessinerVentes() {
       <div class="nom">${esc(t.nom)}</div>
       <div><small>En réserve</small>${fmt(S.stock[t.id])}</div>
       <div><small>Quantité</small><input type="number" min="0" step="1" data-vq="${t.id}" value="${avant[t.id] || ''}" placeholder="0"></div>
-      <div><small>Prix l'unité</small><input type="number" min="0" step="1" data-vp="${t.id}" value="${S.reglages.tarifs[t.id].vente}"></div>
+      <div><small>Prix l'unité</small><input type="number" min="0" step="0.01" data-vp="${t.id}" value="${S.reglages.tarifs[t.id].vente}"></div>
       <div class="st" data-vst="${t.id}">—</div>
     </div>`).join('');
   majVente();
@@ -138,11 +138,11 @@ function dessinerVentes() {
   $('#histo-ventes').innerHTML = h.length ? `<table class="tableau"><thead><tr><th>Date</th><th>Client</th><th>Charbon</th><th class="n">Total</th><th></th></tr></thead><tbody>${h.map(v => `<tr><td>${fmtHeure(v.ts)}</td><td>${esc(v.client || '—')}</td><td>${esc(detailLignes(v.lignes))}</td><td class="n or">${argent(v.total)}</td><td class="n"><button class="lien" data-annuler="${v.id}" data-quoi="cette vente">annuler</button></td></tr>`).join('')}</tbody></table>` : `<p class="vide">Aucune vente.</p>`;
 }
 function lireVente() {
-  const lignes = lignesVides(), prix = {};
+  const lignes = lignesVides(), prixL = {};
   let total = 0, trop = false;
   for (const t of TYPES) {
-    const q = entier($(`[data-vq="${t.id}"]`).value), p = Math.max(0, Math.floor(Number($(`[data-vp="${t.id}"]`).value) || 0));
-    lignes[t.id] = q; prix[t.id] = p; total += q * p;
+    const q = entier($(`[data-vq="${t.id}"]`).value), p = prix($(`[data-vp="${t.id}"]`).value);
+    lignes[t.id] = q; prixL[t.id] = p; total += q * p;
     const exces = q > S.stock[t.id];
     if (exces) trop = true;
     const st = $(`[data-vst="${t.id}"]`);
@@ -150,7 +150,7 @@ function lireVente() {
     st.classList.toggle('trop', exces);
     st.title = exces ? 'Plus que la réserve' : '';
   }
-  return { lignes, prix, total, trop };
+  return { lignes, prix: prixL, total: arrondi(total), trop };
 }
 function majVente() {
   const v = lireVente();
@@ -201,8 +201,8 @@ function dessinerReglages() {
   if ($('#v-reglages').contains(document.activeElement)) return; // ne pas écraser une saisie en cours
   const r = S.reglages;
   $('#r-tarifs').innerHTML = TYPES.map(t => `<tr><td style="width:50px">${imgType(t)}</td><td>${esc(t.nom)}</td>
-    <td><input type="number" min="0" step="1" data-ra="${t.id}" value="${r.tarifs[t.id].achat}"></td>
-    <td><input type="number" min="0" step="1" data-rv="${t.id}" value="${r.tarifs[t.id].vente}"></td>
+    <td><input type="number" min="0" step="0.01" data-ra="${t.id}" value="${r.tarifs[t.id].achat}"></td>
+    <td><input type="number" min="0" step="0.01" data-rv="${t.id}" value="${r.tarifs[t.id].vente}"></td>
     <td class="n or" data-rm="${t.id}"></td></tr>`).join('');
   $$('#r-tarifs img').forEach(i => { i.style.width = '36px'; });
   $('#r-jour').value = r.jourPaie; $('#r-lieu').value = r.lieuPaie; $('#r-lieux').value = r.lieux.join('\n');
@@ -210,8 +210,8 @@ function dessinerReglages() {
 }
 function majMarges() {
   for (const t of TYPES) {
-    const a = Number($(`[data-ra="${t.id}"]`).value) || 0, v = Number($(`[data-rv="${t.id}"]`).value) || 0;
-    const c = $(`[data-rm="${t.id}"]`); c.textContent = `${v - a > 0 ? '+' : ''}${fmt(v - a)} / unité`; c.classList.toggle('moins', v - a < 0);
+    const a = prix($(`[data-ra="${t.id}"]`).value), v = prix($(`[data-rv="${t.id}"]`).value);
+    const c = $(`[data-rm="${t.id}"]`); const m = Math.round((v - a) * 100) / 100; c.textContent = `${m > 0 ? '+' : ''}${fmt(m)} / unité`; c.classList.toggle('moins', v - a < 0);
   }
 }
 
@@ -304,7 +304,7 @@ function brancher() {
   $('#form-reglages').addEventListener('submit', async e => {
     e.preventDefault();
     const tarifs = {};
-    for (const t of TYPES) tarifs[t.id] = { achat: Math.max(0, Math.floor(Number($(`[data-ra="${t.id}"]`).value) || 0)), vente: Math.max(0, Math.floor(Number($(`[data-rv="${t.id}"]`).value) || 0)) };
+    for (const t of TYPES) tarifs[t.id] = { achat: prix($(`[data-ra="${t.id}"]`).value), vente: prix($(`[data-rv="${t.id}"]`).value) };
     const lieux = $('#r-lieux').value.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 20);
     document.activeElement?.blur();
     await ecrire('reglages', { tarifs, jourPaie: $('#r-jour').value.trim(), lieuPaie: $('#r-lieu').value.trim(), lieux: lieux.length ? lieux : REGLAGES_DEFAUT.lieux }, 'Réglages enregistrés.');

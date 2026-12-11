@@ -47,7 +47,11 @@ const DEMO = !SERVEUR_URL;
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-function fmt(n) { return Math.round(Number(n) || 0).toLocaleString('fr-FR'); }
+function fmt(n) { return (Number(n) || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 }); }
+// Prix à l'unité : accepte les centièmes (0,4 ou 0.65).
+function prix(v) { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0; }
+// Les sommes à payer ou encaisser sont arrondies au septim le plus proche.
+function arrondi(n) { return Math.round(Number(n) || 0); }
 function argent(n) { return `${fmt(n)} ${MONNAIE}`; }
 function fmtDate(ts) { return new Date(ts).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); }
 function fmtCourt(ts) { return new Date(ts).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }); }
@@ -59,7 +63,7 @@ function cle(s) { return normNom(s).toLowerCase().normalize('NFD').replace(/[̀-
 function entier(v) { const n = Math.floor(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(n, 100000) : 0; }
 function lignesVides() { return Object.fromEntries(TYPES.map(t => [t.id, 0])); }
 function totalPieces(l) { return TYPES.reduce((s, t) => s + (Number(l?.[t.id]) || 0), 0); }
-function montantAchat(l, reg) { return TYPES.reduce((s, t) => s + (Number(l?.[t.id]) || 0) * (Number(reg.tarifs[t.id]?.achat) || 0), 0); }
+function montantAchat(l, reg) { return arrondi(TYPES.reduce((s, t) => s + (Number(l?.[t.id]) || 0) * (Number(reg.tarifs[t.id]?.achat) || 0), 0)); }
 function detailLignes(l) {
   const p = TYPES.filter(t => l?.[t.id] > 0).map(t => `${fmt(l[t.id])} ${t.nom.toLowerCase()}`);
   return p.length ? p.join(', ') : '—';
@@ -200,7 +204,7 @@ function calculer(evts) {
   S.caisse = S.totalVentes - S.totalPaies + S.totalMouv;
   S.aPayer = Object.values(S.employes).reduce((s, x) => s + x.du, 0);
   S.enAttente = S.apports.filter(a => a.statut === 'attente');
-  S.valeurStock = TYPES.reduce((s, t) => s + Math.max(0, S.stock[t.id]) * (Number(S.reglages.tarifs[t.id].vente) || 0), 0);
+  S.valeurStock = arrondi(TYPES.reduce((s, t) => s + Math.max(0, S.stock[t.id]) * (Number(S.reglages.tarifs[t.id].vente) || 0), 0));
   S.apports.sort((a, b) => b.ts - a.ts);
   return S;
 }
