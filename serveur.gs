@@ -1,0 +1,101 @@
+/* =====================================================================
+   LES BRAISES DE MAGNUS — serveur Google Apps Script
+   À coller dans Extensions > Apps Script de la feuille Google.
+   Le mot de passe de Lalorian se met dans :
+   Paramètres du projet > Propriétés du script > MDP_PATRON
+   ===================================================================== */
+
+var FEUILLE = 'Journal';
+var TYPES_OK = ['reglages', 'employe', 'employe_retire', 'apport', 'apport_valide', 'apport_refuse',
+                'paie', 'vente', 'mouvement', 'ajustement', 'annuler'];
+var PUBLIC_LECTURE = ['reglages', 'employe', 'employe_retire', 'apport', 'apport_valide', 'apport_refuse', 'paie', 'annuler'];
+var CHARBONS = ['pauvre', 'classique', 'briquette', 'coke'];
+
+function doGet() {
+  return rep({ ok: true, msg: 'Serveur des Braises de Magnus en marche.' });
+}
+
+function doPost(e) {
+  var q;
+  try { q = JSON.parse(e.postData.contents); } catch (x) { return rep({ ok: false, err: 'Requête illisible' }); }
+  var patron = verifMdp(q.mdp);
+
+  if (q.action === 'connexion') {
+    if (!patron) { Utilities.sleep(1200); return rep({ ok: false, err: 'Mot de passe incorrect' }); }
+    return rep({ ok: true });
+  }
+
+  if (q.action === 'lire') {
+    var evts = lire().filter(function (ev) { return patron || PUBLIC_LECTURE.indexOf(ev.type) >= 0; });
+    return rep({ ok: true, evts: evts });
+  }
+
+  if (q.action === 'ecrire') {
+    if (TYPES_OK.indexOf(q.type) < 0) return rep({ ok: false, err: 'Type inconnu' });
+    var data = q.data || {};
+    if (q.type === 'apport') {
+      data = nettoyerApport(data);
+      if (!data) return rep({ ok: false, err: 'Apport incomplet : il faut un nom et au moins un charbon.' });
+    } else if (!patron) {
+      Utilities.sleep(1200);
+      return rep({ ok: false, err: 'Réservé à Lalorian' });
+    }
+    var verrou = LockService.getScriptLock();
+    verrou.waitLock(15000);
+    try {
+      var ev = { id: Utilities.getUuid().slice(0, 8), ts: Date.now(), type: q.type, data: data };
+      feuille().appendRow([ev.id, new Date(ev.ts), ev.type, JSON.stringify(ev.data), ev.ts]);
+      return rep({ ok: true, evt: ev });
+    } finally { verrou.releaseLock(); }
+  }
+
+  return rep({ ok: false, err: 'Action inconnue' });
+}
+
+function nettoyerApport(d) {
+  var nom = String(d.employe || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (!nom) return null;
+  var lignes = {}, total = 0;
+  CHARBONS.forEach(function (c) {
+    var n = Math.floor(Number(d.lignes && d.lignes[c]));
+    n = isFinite(n) && n > 0 ? Math.min(n, 100000) : 0;
+    lignes[c] = n; total += n;
+  });
+  if (!total) return null;
+  var date = Number(d.date);
+  if (!isFinite(date) || Math.abs(date - Date.now()) > 400 * 86400000) date = Date.now();
+  return { employe: nom, lignes: lignes, lieu: String(d.lieu || '').slice(0, 80), date: date, note: String(d.note || '').slice(0, 200) };
+}
+
+function verifMdp(m) {
+  var vrai = PropertiesService.getScriptProperties().getProperty('MDP_PATRON');
+  return !!vrai && typeof m === 'string' && m === vrai;
+}
+
+function feuille() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var f = ss.getSheetByName(FEUILLE);
+  if (!f) {
+    f = ss.insertSheet(FEUILLE);
+    f.appendRow(['ID', 'Date', 'Type', 'Données', 'ts']);
+    f.setFrozenRows(1);
+  }
+  return f;
+}
+
+function lire() {
+  var v = feuille().getDataRange().getValues();
+  var out = [];
+  for (var i = 1; i < v.length; i++) {
+    var r = v[i];
+    if (!r[0]) continue;
+    var data = {};
+    try { data = JSON.parse(r[3]); } catch (x) { continue; }
+    out.push({ id: String(r[0]), ts: Number(r[4]) || new Date(r[1]).getTime(), type: String(r[2]), data: data });
+  }
+  return out;
+}
+
+function rep(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}

@@ -1,0 +1,48 @@
+LES BRAISES DE MAGNUS — gestion de la charbonnerie
+===================================================
+
+FICHIERS
+  index.html   Page des employés : nom, charbon apporté, paie (quand, où).
+  patron.html  Espace Lalorian (mot de passe) : réceptions, paies, ventes,
+               employés, comptes, réglages.
+  commun.js    Configuration (URL du serveur, types de charbon, valeurs de départ)
+               et tous les calculs.
+  employe.js   Code de la page des employés.
+  patron.js    Code de l'espace Lalorian.
+  style.css    Apparence (couleurs en haut du fichier).
+  serveur.gs   Serveur Google Apps Script (à coller dans Google, pas sur GitHub).
+
+MODE DÉMO
+  Tant que SERVEUR_URL est vide dans commun.js, le site marche en démo :
+  les données restent dans le navigateur et le mot de passe de Lalorian est « demo ».
+
+METTRE EN LIGNE AVEC LE SERVEUR
+  1. Crée une feuille Google vide (ex. « Braises de Magnus »).
+  2. Extensions > Apps Script : remplace le contenu par serveur.gs, enregistre.
+  3. Paramètres du projet (roue dentée) > Propriétés du script > Ajouter :
+       MDP_PATRON = le mot de passe de Lalorian
+  4. Déployer > Nouveau déploiement > Application Web
+       Exécuter en tant que : moi
+       Qui a accès : tout le monde
+     Autorise l'accès, puis copie l'URL qui finit par /exec.
+  5. Colle cette URL dans commun.js : const SERVEUR_URL = '...';
+  6. git push (GitHub Pages).
+  Après une modification de serveur.gs : Déployer > Gérer les déploiements >
+  crayon > Nouvelle version (l'URL reste la même).
+
+COMMENT ÇA MARCHE
+  - L'employé écrit son nom, ses quantités, et voit tout de suite sa paie.
+  - Son apport arrive « À réceptionner » chez Lalorian, qui peut corriger les
+    quantités puis cliquer « Réceptionner » : le charbon entre en réserve et la
+    paie est comptée au tarif du moment. Un nom inconnu est ajouté à l'équipe.
+  - Onglet Paies : la somme à donner à chacun, un clic sur « Payé ».
+  - Onglet Ventes : quantités vendues, le prix et le total se mettent tout seuls,
+    la réserve baisse.
+  - Onglet Comptes : caisse, résultat par semaine, livre des comptes avec la
+    caisse après chaque opération.
+  - Toute erreur s'annule avec le lien « annuler » (rien n'est effacé de la feuille).
+  - Les tarifs, le jour et le lieu de paie et les lieux de dépôt se changent dans
+    Réglages, sans toucher au code.
+
+La feuille « Journal » garde chaque opération sur une ligne : ne pas la modifier
+à la main.

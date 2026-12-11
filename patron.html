@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Les Braises de Magnus — Espace Lalorian</title>
+<link rel="icon" href="https://images.uesp.net/b/b2/SR-icon-misc-Charcoal.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="cadre">
+
+  <header class="hero court">
+    <nav class="barre">
+      <span class="marque"><img src="https://images.uesp.net/b/b2/SR-icon-misc-Charcoal.png" alt="">Les Braises de Magnus</span>
+      <span style="display:flex;gap:8px">
+        <a class="lien-discret" href="index.html">Page des employés</a>
+        <button class="lien-discret cache" id="deconnexion" style="background:none;cursor:pointer">Se déconnecter</button>
+      </span>
+    </nav>
+    <div class="hero-texte">
+      <h1>Espace Lalorian</h1>
+      <p id="sous-titre">Réserves, paies et comptes de la charbonnerie.</p>
+    </div>
+    <div class="hero-visuel" aria-hidden="true">
+      <svg class="anneaux" viewBox="0 0 640 460">
+        <defs>
+          <linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#7a5a2c" stop-opacity="0"/><stop offset=".5" stop-color="#f3d395"/><stop offset="1" stop-color="#7a5a2c" stop-opacity="0"/></linearGradient>
+          <filter id="lueur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <radialGradient id="coeur"><stop offset="0" stop-color="#ffcf87" stop-opacity=".9"/><stop offset=".25" stop-color="#e0882e" stop-opacity=".35"/><stop offset="1" stop-color="#e0882e" stop-opacity="0"/></radialGradient>
+        </defs>
+        <circle cx="320" cy="230" r="150" fill="url(#coeur)"/>
+        <g class="tourne" fill="none" stroke="url(#g1)" filter="url(#lueur)">
+          <ellipse cx="320" cy="230" rx="280" ry="95" stroke-width="1.4" transform="rotate(-28 320 230)"/>
+          <ellipse cx="320" cy="230" rx="230" ry="70" stroke-width="2.2" transform="rotate(-22 320 230)"/>
+        </g>
+        <g class="tourne inverse" fill="none" stroke="url(#g1)" filter="url(#lueur)">
+          <ellipse cx="320" cy="230" rx="120" ry="120" stroke-width="1.2" stroke-dasharray="2 9"/>
+          <ellipse cx="320" cy="230" rx="80" ry="80" stroke-width="2"/>
+        </g>
+      </svg>
+    </div>
+    <div class="braises" id="braises"></div>
+  </header>
+
+  <div class="bandeau-demo cache" id="bandeau-demo">Mode démo : mot de passe <strong>demo</strong>, les données restent dans ce navigateur. <button type="button" id="btn-reinit">Remettre la démo à zéro</button></div>
+
+  <!-- CONNEXION -->
+  <main class="grille" id="ecran-connexion">
+    <section class="panneau large">
+      <h2>Connexion</h2>
+      <form class="connexion" id="form-connexion">
+        <label class="champ"><span>Mot de passe</span><input type="password" id="mdp" class="grand" autocomplete="current-password" required></label>
+        <button class="bouton plein">Entrer</button>
+      </form>
+    </section>
+  </main>
+
+  <div id="espace" class="cache">
+    <nav class="onglets" id="onglets">
+      <button data-vue="bord" class="actif">Tableau de bord</button>
+      <button data-vue="receptions">Réceptions<span class="pastille cache" id="pa-rec"></span></button>
+      <button data-vue="paies">Paies<span class="pastille cache" id="pa-paie"></span></button>
+      <button data-vue="ventes">Ventes</button>
+      <button data-vue="employes">Employés</button>
+      <button data-vue="comptes">Comptes</button>
+      <button data-vue="reglages">Réglages</button>
+    </nav>
+
+    <!-- TABLEAU DE BORD -->
+    <main class="grille vue active" id="v-bord">
+      <section class="panneau large">
+        <h2>Réserves de charbon</h2>
+        <div class="tuiles t4" id="bord-stock"></div>
+        <span class="num">01</span>
+      </section>
+      <section class="panneau large">
+        <h2>L'essentiel</h2>
+        <div class="tuiles t4" id="bord-chiffres"></div>
+        <span class="num">02</span>
+      </section>
+      <section class="panneau">
+        <h2>Derniers apports</h2>
+        <div id="bord-apports"></div>
+        <span class="num">03</span>
+      </section>
+      <section class="panneau">
+        <h2>Corriger une réserve</h2>
+        <p class="sous">Après un inventaire, indique ce qu'il y a vraiment. L'écart est enregistré tout seul.</p>
+        <form id="form-ajust">
+          <div class="ligne-champs">
+            <label class="champ"><span>Charbon</span><select id="aj-type"></select></label>
+            <label class="champ"><span>Quantité réelle</span><input type="number" id="aj-qte" min="0" step="1" required></label>
+          </div>
+          <label class="champ"><span>Raison</span><input type="text" id="aj-motif" maxlength="80" placeholder="Inventaire, perte, vol…"></label>
+          <p class="note" id="aj-ecart"></p>
+          <button class="bouton second plein">Corriger</button>
+        </form>
+        <span class="num">04</span>
+      </section>
+    </main>
+
+    <!-- RÉCEPTIONS -->
+    <main class="grille vue" id="v-receptions">
+      <section class="panneau large">
+        <h2>Apports à réceptionner</h2>
+        <p class="sous">Vérifie les quantités, corrige-les si besoin, puis clique sur « Réceptionner ». Le charbon entre en réserve et la paie est comptée.</p>
+        <div id="liste-attente"></div>
+        <span class="num">01</span>
+      </section>
+      <section class="panneau large">
+        <h2>Historique des apports</h2>
+        <div class="defile" id="histo-apports"></div>
+        <span class="num">02</span>
+      </section>
+    </main>
+
+    <!-- PAIES -->
+    <main class="grille vue" id="v-paies">
+      <section class="panneau large">
+        <h2>À payer</h2>
+        <p class="sous" id="paie-rappel"></p>
+        <div id="liste-paies"></div>
+        <span class="num">01</span>
+      </section>
+      <section class="panneau large">
+        <h2>Paies versées</h2>
+        <div class="defile" id="histo-paies"></div>
+        <span class="num">02</span>
+      </section>
+    </main>
+
+    <!-- VENTES -->
+    <main class="grille vue" id="v-ventes">
+      <section class="panneau large">
+        <h2>Nouvelle vente</h2>
+        <p class="sous">Indique les quantités vendues. Le prix vient des réglages, tu peux le changer pour cette vente.</p>
+        <form id="form-vente">
+          <label class="champ" style="max-width:420px;margin:0 auto 18px"><span>Client</span><input type="text" id="v-client" maxlength="60" placeholder="Nom du client"></label>
+          <div class="vente-ligne tete-l"><span></span><span>Charbon</span><span>En réserve</span><span>Quantité</span><span>Prix l'unité</span><span style="text-align:right">Total</span></div>
+          <div id="v-lignes"></div>
+          <div class="recap" style="margin-top:22px">
+            <div><div class="etiquette">Total de la vente</div><div class="gros-chiffre"><span class="valeur" id="v-total">0</span><span class="unite">septims</span></div></div>
+            <div><button class="bouton plein" id="v-ok" disabled>Enregistrer la vente</button></div>
+          </div>
+        </form>
+        <span class="num">01</span>
+      </section>
+      <section class="panneau large">
+        <h2>Ventes enregistrées</h2>
+        <div class="defile" id="histo-ventes"></div>
+        <span class="num">02</span>
+      </section>
+    </main>
+
+    <!-- EMPLOYÉS -->
+    <main class="grille vue" id="v-employes">
+      <section class="panneau large">
+        <h2>L'équipe</h2>
+        <div id="liste-employes"></div>
+        <span class="num">01</span>
+      </section>
+      <section class="panneau large">
+        <h2>Ajouter un employé</h2>
+        <form id="form-employe" style="max-width:640px;margin:0 auto">
+          <div class="ligne-champs">
+            <label class="champ"><span>Nom</span><input type="text" id="e-nom" maxlength="40" required></label>
+            <label class="champ"><span>Poste</span><input type="text" id="e-poste" maxlength="40" placeholder="Charbonnier, bûcheron…"></label>
+          </div>
+          <button class="bouton plein">Ajouter</button>
+        </form>
+        <span class="num">02</span>
+      </section>
+    </main>
+
+    <!-- COMPTES -->
+    <main class="grille vue" id="v-comptes">
+      <section class="panneau large">
+        <h2>La caisse</h2>
+        <div class="tuiles t4" id="c-chiffres"></div>
+        <span class="num">01</span>
+      </section>
+      <section class="panneau">
+        <h2>Par semaine</h2>
+        <div class="defile" id="c-semaines"></div>
+        <span class="num">02</span>
+      </section>
+      <section class="panneau">
+        <h2>Entrée ou sortie d'argent</h2>
+        <p class="sous">Achat de matériel, loyer, fonds apportés… tout ce qui n'est ni une vente ni une paie.</p>
+        <form id="form-mouv">
+          <label class="champ"><span>Libellé</span><input type="text" id="m-libelle" maxlength="80" required placeholder="Ex. : réparation de la meule"></label>
+          <div class="ligne-champs">
+            <label class="champ"><span>Montant</span><input type="number" id="m-montant" min="1" step="1" required></label>
+            <label class="champ"><span>Sens</span><select id="m-sens"><option value="-1">Sortie (dépense)</option><option value="1">Entrée</option></select></label>
+          </div>
+          <button class="bouton second plein">Enregistrer</button>
+        </form>
+        <span class="num">03</span>
+      </section>
+      <section class="panneau large">
+        <h2>Livre des comptes</h2>
+        <div class="defile" id="c-journal"></div>
+        <span class="num">04</span>
+      </section>
+    </main>
+
+    <!-- RÉGLAGES -->
+    <main class="grille vue" id="v-reglages">
+      <section class="panneau large">
+        <h2>Prix du charbon</h2>
+        <p class="sous">« Payé à l'employé » sert pour les apports, « Vendu » pour les ventes. Un changement ne touche pas les apports déjà réceptionnés.</p>
+        <form id="form-reglages">
+          <table class="tableau" style="max-width:720px;margin:0 auto 26px">
+            <thead><tr><th></th><th>Charbon</th><th>Payé à l'employé</th><th>Vendu</th><th class="n">Marge</th></tr></thead>
+            <tbody id="r-tarifs"></tbody>
+          </table>
+          <div style="max-width:720px;margin:0 auto">
+            <div class="ligne-champs">
+              <label class="champ"><span>Quand a lieu la paie</span><input type="text" id="r-jour" maxlength="80"></label>
+              <label class="champ"><span>Où a lieu la paie</span><input type="text" id="r-lieu" maxlength="80"></label>
+            </div>
+            <label class="champ"><span>Lieux de dépôt (un par ligne)</span><textarea id="r-lieux" rows="3"></textarea></label>
+            <button class="bouton plein">Enregistrer les réglages</button>
+          </div>
+        </form>
+        <span class="num">01</span>
+      </section>
+    </main>
+  </div>
+</div>
+<div class="pied-page">Les Braises de Magnus · Espace Lalorian</div>
+
+<script src="commun.js"></script>
+<script src="patron.js"></script>
+</body>
+</html>

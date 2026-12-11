@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les Braises de Magnus — Déclarer un apport</title>
+<link rel="icon" href="https://images.uesp.net/b/b2/SR-icon-misc-Charcoal.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="cadre">
+
+  <header class="hero">
+    <nav class="barre">
+      <span class="marque"><img src="https://images.uesp.net/b/b2/SR-icon-misc-Charcoal.png" alt="">Les Braises de Magnus</span>
+      <a class="lien-discret" href="patron.html">Espace Lalorian</a>
+    </nav>
+    <div class="hero-texte">
+      <h1>Les Braises<br>de Magnus</h1>
+      <p>Déclare ton charbon, on s'occupe du reste.</p>
+    </div>
+    <div class="hero-visuel" aria-hidden="true">
+      <svg class="anneaux" viewBox="0 0 640 460">
+        <defs>
+          <linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#7a5a2c" stop-opacity="0"/><stop offset=".5" stop-color="#f3d395"/><stop offset="1" stop-color="#7a5a2c" stop-opacity="0"/></linearGradient>
+          <filter id="lueur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <radialGradient id="coeur"><stop offset="0" stop-color="#ffcf87" stop-opacity=".9"/><stop offset=".25" stop-color="#e0882e" stop-opacity=".35"/><stop offset="1" stop-color="#e0882e" stop-opacity="0"/></radialGradient>
+        </defs>
+        <circle cx="320" cy="230" r="150" fill="url(#coeur)"/>
+        <g class="tourne" fill="none" stroke="url(#g1)" filter="url(#lueur)">
+          <ellipse cx="320" cy="230" rx="280" ry="95" stroke-width="1.4" transform="rotate(-28 320 230)"/>
+          <ellipse cx="320" cy="230" rx="230" ry="70" stroke-width="2.2" transform="rotate(-22 320 230)"/>
+          <ellipse cx="320" cy="230" rx="170" ry="52" stroke-width="1" transform="rotate(-34 320 230)"/>
+        </g>
+        <g class="tourne inverse" fill="none" stroke="url(#g1)" filter="url(#lueur)">
+          <ellipse cx="320" cy="230" rx="120" ry="120" stroke-width="1.2" stroke-dasharray="2 9"/>
+          <ellipse cx="320" cy="230" rx="80" ry="80" stroke-width="2"/>
+          <ellipse cx="320" cy="230" rx="300" ry="140" stroke-width=".8" transform="rotate(-18 320 230)"/>
+        </g>
+        <g fill="#e9b25f" filter="url(#lueur)">
+          <circle cx="90" cy="300" r="3"/><circle cx="560" cy="120" r="4"/><circle cx="510" cy="330" r="2.5"/>
+          <circle cx="160" cy="130" r="2"/><circle cx="600" cy="250" r="3"/><circle cx="250" cy="390" r="2.2"/>
+        </g>
+      </svg>
+    </div>
+    <div class="braises" id="braises"></div>
+  </header>
+
+  <div class="bandeau-demo cache" id="bandeau-demo">Mode démo : les données restent dans ce navigateur. <button type="button" id="btn-reinit">Remettre la démo à zéro</button></div>
+
+  <main class="grille">
+
+    <section class="panneau">
+      <h2>Qui es-tu&nbsp;?</h2>
+      <label class="champ">
+        <span>Ton nom</span>
+        <input type="text" id="nom" class="grand" list="liste-employes" placeholder="Écris ton nom" autocomplete="off" maxlength="40">
+        <datalist id="liste-employes"></datalist>
+      </label>
+      <div id="bonjour"></div>
+      <span class="num">01</span>
+    </section>
+
+    <section class="panneau" id="p-compte">
+      <h2>Mon compte</h2>
+      <div id="compte"><p class="vide">Écris ton nom pour voir ce qu'on te doit.</p></div>
+      <span class="num">02</span>
+    </section>
+
+    <section class="panneau large">
+      <h2>Ce que tu apportes</h2>
+      <p class="sous">Indique le nombre de chaque charbon. Le prix est calculé tout seul.</p>
+      <div class="charbons" id="charbons"></div>
+      <span class="num">03</span>
+    </section>
+
+    <section class="panneau large" id="p-envoi">
+      <h2>Ta paie</h2>
+      <div class="recap">
+        <div>
+          <div class="etiquette">Tu seras payé</div>
+          <div class="gros-chiffre"><span class="valeur" id="total">0</span><span class="unite">septims</span></div>
+          <div class="note" style="text-align:left" id="total-detail">Aucun charbon pour l'instant.</div>
+          <div class="frise"><i></i><b></b><i></i><b></b><i></i></div>
+        </div>
+        <div>
+          <div class="info-paie">
+            <div><span>Quand</span><strong id="quand">—</strong></div>
+            <div><span>Où</span><strong id="ou">—</strong></div>
+          </div>
+          <div class="ligne-champs" style="margin-top:16px">
+            <label class="champ"><span>Déposé à</span><select id="lieu"></select></label>
+            <label class="champ"><span>Le</span><input type="date" id="date"></label>
+          </div>
+          <button class="bouton plein" id="envoyer" disabled>Déclarer mon apport</button>
+        </div>
+      </div>
+      <div id="confirmation" style="margin-top:22px"></div>
+      <span class="num">04</span>
+    </section>
+
+    <section class="final">
+      <h2>Tout commence<br>par une braise</h2>
+    </section>
+  </main>
+</div>
+<div class="pied-page">Les Braises de Magnus</div>
+
+<script src="commun.js"></script>
+<script src="employe.js"></script>
+</body>
+</html>
