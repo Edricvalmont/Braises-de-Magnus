@@ -116,10 +116,9 @@ async function envoyer() {
     $('#confirmation').innerHTML = `<div class="message"><h3>Apport enregistré</h3>
       <p>${esc(detailLignes(data.lignes))} — <strong>${argent(total)}</strong> pour ${esc(nom)}.</p>
       <p class="note">Lalorian doit encore le réceptionner. Paie : <strong>${esc(S.reglages.jourPaie)}</strong>, <strong>${esc(S.reglages.lieuPaie)}</strong>.</p></div>`;
+    PIX.jouer({ montant: total, detail: `${esc(detailLignes(data.lignes))} pour ${esc(nom)}.`, jourPaie: S.reglages.jourPaie, lieuPaie: S.reglages.lieuPaie });
     Object.assign(lignes, lignesVides()); majQuantites();
-    toast('Apport enregistré, merci !');
     await recharger();
-    $('#confirmation').scrollIntoView({ behavior: 'smooth', block: 'center' });
   } catch (e) { toast(e.message, 'err'); }
   envoiEnCours = false; majTotal();
 }
@@ -138,6 +137,10 @@ function init() {
   });
   $('#envoyer').addEventListener('click', envoyer);
   dessinerReglages(); majTotal(); dessinerCompte();
-  recharger();
+  const pret = recharger();
+  // Aperçu de l'animation sans rien envoyer : index.html?apercu
+  if (new URLSearchParams(location.search).has('apercu')) pret.then(() => {
+    PIX.jouer({ montant: 15, detail: '25 charbon classique, 8 briquette de charbon pour Ulfgar.', jourPaie: S.reglages.jourPaie, lieuPaie: S.reglages.lieuPaie, apercu: true });
+  });
 }
 init();

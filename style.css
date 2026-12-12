@@ -36,7 +36,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 h1, h2, h3 { font-family: var(--police); font-weight: 400; color: var(--creme); margin: 0; letter-spacing: .02em; }
 strong { color: var(--creme); font-weight: 500; }
 
-.page { max-width: 1180px; margin: 0 auto; padding: 28px 22px 30px; }
+.page { max-width: 1380px; margin: 0 auto; padding: 28px 22px 30px; }
 
 /* ---------- BANNIÈRE ---------- */
 .hero { position: relative; border-radius: var(--rayon); overflow: hidden; aspect-ratio: 16 / 9; padding: 5.2% 6.5% 5% 9%;
@@ -68,6 +68,7 @@ strong { color: var(--creme); font-weight: 500; }
 .hero h1 { font-size: clamp(32px, 4.3vw, 52px); line-height: 1.08; font-weight: 400; letter-spacing: .05em; color: #f4ecdd; }
 .hero p { max-width: 330px; color: #cfc6b5; margin: 18px 0 28px; font-size: 14px; color: var(--texte); }
 .hero.court p { margin-bottom: 0; }
+.hero h1 + .bouton { margin-top: 30px; }
 .hero h1, .hero p { text-shadow: 0 2px 14px rgba(5, 10, 25, .8); }
 .hero .medaillon { display: none; }
 
@@ -252,11 +253,16 @@ select option { background: #111a30; }
   .charbons, .reception .qtes { grid-template-columns: repeat(2, 1fr); }
   .recap { grid-template-columns: 1fr; }
   .tuiles.t4 { grid-template-columns: repeat(2, 1fr); }
-  .hero { aspect-ratio: auto; min-height: 420px; padding: 22px 24px 34px; }
-  .hero::before { background-position: 0% center; }
-  .hero::after { background: linear-gradient(90deg, rgba(12, 20, 40, .55), rgba(12, 20, 40, .2)); }
-  .hero-corps { margin-top: 30px; padding-top: 0; }
+  /* sur téléphone : le menu, puis le haut du logo, puis le texte */
+  .hero { aspect-ratio: auto; min-height: 0; padding: 14px 22px 32px; background: #152030; }
+  .hero::before, .hero::after { display: none; }
+  .hero-corps { display: block; margin-top: 0; padding-top: 0; }
+  .hero-corps::before { content: ''; display: block; margin: 14px -22px 6px; padding-top: calc((100% + 44px) * 1.113);
+    background: url('images/logo-mobile.jpg') top center / 100% auto no-repeat; }
   .hero-texte { max-width: 100%; }
+  .barre { gap: 10px; }
+  .liens { gap: 2px 14px; }
+  .liens a, .liens button { font-size: 12px; }
   .barre > .marque { padding: 7px 20px; border-radius: 30px; background: rgba(12, 17, 32, .82); border: 1px solid rgba(214, 178, 120, .3); backdrop-filter: blur(6px); }
 .barre > .liens { padding: 6px 16px; }
   .panneau { padding: 28px 22px 30px 40px; }
@@ -277,3 +283,19 @@ select option { background: #111a30; }
   .gros-chiffre .valeur { font-size: 48px; }
   .liens { gap: 2px 16px; }
 }
+
+/* ---------- POPUP PIXEL ART (animation.js) ---------- */
+.px-popup { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px; background: rgba(4, 8, 18, .78); backdrop-filter: blur(5px); animation: px-ouvre .25s ease-out; }
+.px-popup[hidden] { display: none; }
+@keyframes px-ouvre { from { opacity: 0; } }
+.px-carte { width: min(540px, 100%); text-align: center; padding: 22px 22px 24px; border-radius: var(--rayon); border: 1px solid var(--bord-fort);
+  background: linear-gradient(160deg, #182442, #0d1528 60%); box-shadow: 0 30px 80px rgba(0, 0, 0, .7), 0 0 40px rgba(209, 173, 116, .12); animation: px-monte .35s cubic-bezier(.2, 1.3, .4, 1); }
+@keyframes px-monte { from { transform: translateY(18px) scale(.96); opacity: 0; } }
+.px-scene { position: relative; border: 3px solid #3a2f22; outline: 2px solid rgba(214, 178, 120, .55); border-radius: 4px; overflow: hidden; margin-bottom: 18px; background: #0a1224; }
+.px-scene canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; }
+.px-gain { position: absolute; left: 0; right: 0; top: 12%; font: 700 clamp(18px, 5vw, 26px)/1 ui-monospace, 'Courier New', monospace; color: #ffd98a; letter-spacing: .06em;
+  text-shadow: 2px 2px 0 #6b3d10, 0 0 14px rgba(255, 200, 100, .6); opacity: 0; transform: translateY(10px); transition: opacity .3s, transform .5s steps(5); }
+.px-gain.visible { opacity: 1; transform: none; }
+.px-carte h3 { font-size: 24px; color: var(--or-vif); margin-bottom: 6px; }
+.px-carte p { margin: 0 0 8px; }
+.px-carte .bouton { margin-top: 10px; min-width: 160px; }
