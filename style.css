@@ -39,10 +39,10 @@ strong { color: var(--creme); font-weight: 500; }
 .page { max-width: 1380px; margin: 0 auto; padding: 28px 22px 30px; }
 
 /* ---------- BANNIÈRE ---------- */
-.hero { position: relative; border-radius: var(--rayon); overflow: hidden; aspect-ratio: 16 / 9; padding: 5.2% 6.5% 5% 9%;
+.hero { position: relative; border-radius: var(--rayon); overflow: hidden; aspect-ratio: 2 / 1; padding: 3.2% 3.5% 4% 6%;
   display: flex; flex-direction: column; border: 1px solid var(--bord); box-shadow: 0 40px 90px rgba(0, 0, 0, .65), 0 0 0 1px rgba(0, 0, 0, .5); isolation: isolate; }
-.hero::before { content: ''; position: absolute; inset: 0; z-index: -2; background: url('images/banner.jpeg') center / cover no-repeat; }
-.hero::after { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse 45% 60% at 24% 55%, rgba(10, 16, 32, .55), transparent 75%); }
+.hero::before { content: ''; position: absolute; inset: 0; z-index: -2; background: url('images/charbonnerie.jpg') center / cover no-repeat; }
+.hero::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(6, 10, 22, .88) 0%, rgba(6, 10, 22, .7) 26%, rgba(6, 10, 22, .25) 48%, transparent 62%), linear-gradient(0deg, rgba(6, 10, 22, .55), transparent 30%); }
 
 .barre { position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
 .marque { display: flex; flex-direction: column; line-height: 1.2; text-decoration: none; }
@@ -106,8 +106,8 @@ strong { color: var(--creme); font-weight: 500; }
 .num { position: absolute; right: 28px; top: 30px; font-size: 11px; letter-spacing: .25em; color: var(--or-sombre); }
 .num::before { content: '— '; }
 .final { grid-column: 1 / -1; position: relative; border-radius: var(--rayon); overflow: hidden; padding: 80px 20px; text-align: center; border: 1px solid var(--bord); isolation: isolate; }
-.final::before { content: ''; position: absolute; inset: 0; z-index: -2; background: url('images/montagne.jpg') center 20% / cover; filter: brightness(.45); }
-.final::after { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse at center, rgba(8, 13, 28, .35), rgba(8, 13, 28, .9) 75%); }
+.final::before { content: ''; position: absolute; inset: 0; z-index: -2; background: url('images/charbonnerie.jpg') 62% 58% / cover; filter: brightness(.8); }
+.final::after { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse at center, rgba(8, 13, 28, .5), rgba(8, 13, 28, .7) 75%); }
 .final h2 { font-size: clamp(30px, 4.4vw, 50px); font-weight: 300; letter-spacing: .06em; line-height: 1.15; }
 
 /* ---------- CHAMPS ---------- */
@@ -257,8 +257,8 @@ select option { background: #111a30; }
   .hero { aspect-ratio: auto; min-height: 0; padding: 14px 22px 32px; background: #152030; }
   .hero::before, .hero::after { display: none; }
   .hero-corps { display: block; margin-top: 0; padding-top: 0; }
-  .hero-corps::before { content: ''; display: block; margin: 14px -22px 6px; padding-top: calc((100% + 44px) * 1.113);
-    background: url('images/logo-mobile.jpg') top center / 100% auto no-repeat; }
+  .hero-corps::before { content: ''; display: block; margin: 14px -22px 6px; padding-top: calc((100% + 44px) * .8);
+    background: linear-gradient(0deg, #152030, transparent 28%), url('images/charbonnerie.jpg') 66% center / cover no-repeat; }
   .hero-texte { max-width: 100%; }
   .barre { gap: 10px; }
   .liens { gap: 2px 14px; }
