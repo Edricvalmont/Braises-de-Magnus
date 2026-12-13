@@ -141,7 +141,7 @@ function init() {
   dessinerReglages(); majTotal(); dessinerCompte();
   const pret = recharger();
   // Aperçu de l'animation sans rien envoyer : index.html?apercu
-  if (new URLSearchParams(location.search).has('apercu')) pret.then(() => {
+  if (location.href.includes('apercu')) pret.then(() => {
     PIX.jouer({ montant: 15, detail: '25 charbon classique, 8 briquette de charbon pour Ulfgar.', jourPaie: S.reglages.jourPaie, lieuPaie: S.reglages.lieuPaie, apercu: true });
   });
 }

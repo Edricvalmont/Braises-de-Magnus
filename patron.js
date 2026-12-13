@@ -388,7 +388,9 @@ function brancher() {
     const b = e.target.closest('[data-cmd-statut]');
     if (b) { const c = S.commandes.find(x => x.id === b.dataset.ref);
       if (b.dataset.cmdStatut === 'terminee' && c && TYPES.some(t => c.lignes[t.id] > S.stock[t.id]) && !confirm("La réserve ne suffit pas pour cette commande. La terminer quand même ?")) return;
-      ecrire('commande_statut', { ref: b.dataset.ref, statut: b.dataset.cmdStatut }, b.dataset.cmdStatut === 'acceptee' ? 'Commande acceptée.' : 'Commande terminée : vente enregistrée.'); }
+      const accepte = b.dataset.cmdStatut === 'acceptee';
+      ecrire('commande_statut', { ref: b.dataset.ref, statut: b.dataset.cmdStatut }, accepte ? null : 'Commande terminée : vente enregistrée.')
+        .then(ok => { if (ok && accepte && c) LIVRAISON.montrer(`Commande de ${c.client} acceptée`, `${c.mode === 'livraison' ? 'Livraison' : 'Retrait'} le ${fmtDate(c.date)} à ${c.heure} · ${argent(c.total)}`); }); }
     const r = e.target.closest('[data-cmd-refuser]');
     if (r) { const motif = prompt('Pourquoi refuser cette commande ? (le client le verra, facultatif)');
       if (motif !== null) ecrire('commande_statut', { ref: r.dataset.cmdRefuser, statut: 'refusee', motif: motif.slice(0, 120) }, 'Commande refusée.'); }
@@ -459,10 +461,15 @@ function allerA(vue) {
 }
 
 function init() {
+  // Aperçu de la popup de livraison sans rien accepter : patron.html?apercu (se rejoue toutes les 7 secondes)
+  if (location.href.includes('apercu')) {
+    const jouer = () => LIVRAISON.montrer('Commande de Taverne du Givre acceptée (aperçu)', `Livraison le ${fmtDate(Date.now() + 86400000)} à 10:00 · 64 septims`);
+    setTimeout(jouer, 400); setInterval(jouer, 7000);
+  }
   allumerBraises($('#braises'), 12);
   if (DEMO) $('#bandeau-demo').classList.remove('cache');
   brancher();
-  const h = location.hash.slice(1);
+  const h = location.hash.slice(1).split('?')[0].replace(/[^a-z]/g, '');
   if (h && $('#v-' + h)) allerA(h);
   if (MDP) connecter(MDP).catch(() => { sessionStorage.removeItem('braises_mdp'); MDP = ''; });
   // Actualise toute seule toutes les 2 minutes pour voir les nouveaux apports.

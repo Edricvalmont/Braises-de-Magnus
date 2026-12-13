@@ -316,3 +316,15 @@ select option { background: #111a30; }
 .mot::before { content: '✉'; position: absolute; left: 16px; top: 12px; font-size: 18px; color: var(--or-vif); }
 .mot p { margin: 0; color: var(--creme); font-size: 15px; }
 .mot small { color: var(--pale); font-size: 11.5px; }
+
+/* ---------- POPUP LIVRAISON (livraison.js) : ne bloque pas les clics ---------- */
+.cal-popup { position: fixed; top: 12px; left: 50%; z-index: 150; width: min(480px, calc(100vw - 24px)); pointer-events: none;
+  border-radius: 16px; overflow: hidden; border: 1px solid var(--bord-fort); background: #0d1528;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .55), 0 0 30px rgba(209, 173, 116, .12);
+  opacity: 0; transform: translate(-50%, -130%); transition: transform .45s cubic-bezier(.2, 1.2, .4, 1), opacity .35s; }
+.cal-popup.visible { opacity: 1; transform: translate(-50%, 0); }
+.cal-popup.part { opacity: 0; transform: translate(-50%, -40%); }
+.cal-popup canvas { display: block; width: 100%; height: auto; }
+.cal-texte { padding: 8px 14px 10px; display: flex; flex-direction: column; gap: 1px; border-top: 1px solid var(--bord); }
+.cal-texte strong { color: var(--or-vif); font-weight: 500; font-size: 14px; }
+.cal-texte span { color: var(--texte); font-size: 12px; }
