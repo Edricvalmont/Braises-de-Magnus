@@ -41,10 +41,10 @@ function toutDessiner() {
   $('#pa-rec').textContent = n; $('#pa-rec').classList.toggle('cache', !n);
   const nbDus = Object.values(S.employes).filter(x => x.du > 0).length;
   $('#pa-paie').textContent = nbDus; $('#pa-paie').classList.toggle('cache', !nbDus);
-  const nc = S.commandes.filter(c => c.statut === 'attente').length;
+  const nc = S.commandes.filter(c => c.statut === 'attente').length + S.contrats.filter(k => k.statut === 'propose').length;
   $('#pa-cmd').textContent = nc; $('#pa-cmd').classList.toggle('cache', !nc);
   dessinerBord(); dessinerReceptions(); dessinerPaies(); dessinerVentes(); dessinerEmployes(); dessinerComptes(); dessinerReglages();
-  dessinerCommandes(); dessinerClients(); dessinerNotes();
+  dessinerCommandes(); dessinerContrats(); dessinerClients(); dessinerNotes();
 }
 
 // ---------- COMMANDES ----------
@@ -55,7 +55,7 @@ function dessinerCommandes() {
   $('#liste-commandes').innerHTML = a.length ? a.map(c => {
     const manque = TYPES.filter(t => c.lignes[t.id] > S.stock[t.id]).map(t => t.nom.toLowerCase());
     return `<div class="reception">
-      <div class="tete"><strong>${esc(c.client)}</strong><span>${badgeCmd(c)} · reçue le ${fmtHeure(c.ts)}</span></div>
+      <div class="tete"><strong>${esc(c.client)}</strong><span>${c.contrat ? '<span class="statut valide">contrat</span> · ' : ''}${badgeCmd(c)}${c.contrat ? '' : ` · reçue le ${fmtHeure(c.ts)}`}</span></div>
       <p style="margin:0 0 6px"><strong>${c.mode === 'livraison' ? 'Livraison' : 'À emporter'}</strong> le ${fmtDate(c.date)} à <strong>${esc(c.heure)}</strong>${c.mode === 'livraison' ? ` — ${esc(c.lieu)}` : ` — ${esc(S.reglages.lieuRetrait)}`}</p>
       <p style="margin:0 0 6px">${esc(detailLignes(c.lignes))}</p>
       ${c.note ? `<p class="note" style="margin:0 0 6px">« ${esc(c.note)} »</p>` : ''}
@@ -74,6 +74,19 @@ function dessinerCommandes() {
     <tr><td>${fmtCourt(c.date)} ${esc(c.heure)}</td><td>${esc(c.client)}</td><td>${esc(detailLignes(c.lignes))}${c.motif ? `<br><small class="note">${esc(c.motif)}</small>` : ''}</td>
     <td>${c.mode === 'livraison' ? 'Livraison' : 'À emporter'}</td><td class="n or">${argent(c.total)}</td><td>${badgeCmd(c)}</td>
     <td class="n">${c.statutId ? `<button class="lien" data-annuler="${c.statutId}" data-quoi="ce changement (la commande reviendra à son état précédent)">annuler</button>` : ''}</td></tr>`).join('')}</tbody></table>` : `<p class="vide">Aucune commande traitée.</p>`;
+}
+
+// ---------- CONTRATS ----------
+function dessinerContrats() {
+  const l = [...S.contrats].sort((a, b) => ({ propose: 0, actif: 1 }[a.statut] ?? 2) - ({ propose: 0, actif: 1 }[b.statut] ?? 2) || b.ts - a.ts);
+  $('#liste-contrats').innerHTML = l.length ? `<table class="tableau"><thead><tr><th>Client</th><th>Quand</th><th>Commande</th><th>Mode</th><th class="n">À chaque fois</th><th>État</th><th></th></tr></thead><tbody>${l.map(k => `
+    <tr class="${['refuse', 'termine'].includes(k.statut) ? 'annule' : ''}"><td><strong>${esc(k.client)}</strong></td><td>${esc(resumeContrat(k))}<br><small class="note">à partir du ${fmtCourt(k.debut)}</small></td>
+    <td>${esc(detailLignes(k.lignes))}${k.note ? `<br><small class="note">« ${esc(k.note)} »</small>` : ''}</td>
+    <td>${k.mode === 'livraison' ? `Livraison<br><small class="note">${esc(k.lieu)}</small>` : 'À emporter'}</td>
+    <td class="n or">${argent(k.total)}</td>
+    <td><span class="statut ${{ propose: 'attente', actif: 'paye', refuse: 'refuse', termine: 'refuse' }[k.statut]}">${STATUTS_CONTRAT[k.statut]}</span></td>
+    <td class="n">${k.statut === 'propose' ? `<button class="bouton danger petit" data-ct-refuser="${k.id}">Refuser</button> <button class="bouton petit" data-ct-accepter="${k.id}">Accepter</button>`
+      : k.statut === 'actif' ? `<button class="lien" data-ct-arreter="${k.id}">arrêter</button>` : ''}</td></tr>`).join('')}</tbody></table>` : `<p class="vide">Aucun contrat. Les clients peuvent en proposer depuis leur page.</p>`;
 }
 
 // ---------- CLIENTS ----------
@@ -379,6 +392,17 @@ function brancher() {
     const r = e.target.closest('[data-cmd-refuser]');
     if (r) { const motif = prompt('Pourquoi refuser cette commande ? (le client le verra, facultatif)');
       if (motif !== null) ecrire('commande_statut', { ref: r.dataset.cmdRefuser, statut: 'refusee', motif: motif.slice(0, 120) }, 'Commande refusée.'); }
+  });
+
+  // Contrats
+  $('#liste-contrats').addEventListener('click', e => {
+    const a = e.target.closest('[data-ct-accepter]');
+    if (a) ecrire('contrat_statut', { ref: a.dataset.ctAccepter, statut: 'actif' }, 'Contrat accepté : les commandes se créeront toutes seules.');
+    const r = e.target.closest('[data-ct-refuser]');
+    if (r) { const motif = prompt('Pourquoi refuser ce contrat ? (le client le verra, facultatif)');
+      if (motif !== null) ecrire('contrat_statut', { ref: r.dataset.ctRefuser, statut: 'refuse', motif: motif.slice(0, 120) }, 'Contrat refusé.'); }
+    const f = e.target.closest('[data-ct-arreter]');
+    if (f && confirm('Arrêter ce contrat ? Les prochaines commandes ne seront plus créées.')) ecrire('contrat_fin', { ref: f.dataset.ctArreter, par: 'lalorian' }, 'Contrat arrêté.');
   });
 
   // Clients

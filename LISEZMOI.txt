@@ -42,6 +42,10 @@ CLIENTS ET COMMANDES
   - Onglet Commandes : Accepter, puis « Terminée » quand c'est livré ou récupéré :
     la vente est enregistrée, la réserve baisse. Le client voit l'état en direct.
   - La majoration de livraison et le lieu de retrait se changent dans Réglages.
+  - Contrat régulier : le client choisit un jour de la semaine et une fréquence
+    (chaque semaine, toutes les 2 ou 4 semaines). Lalorian l'accepte une fois
+    (onglet Commandes > Contrats) ; ensuite chaque échéance apparaît toute seule,
+    7 jours avant, déjà acceptée. Le client peut sauter une échéance ou arrêter.
 
 COMMENT ÇA MARCHE
   - L'employé écrit son nom, ses quantités, et voit tout de suite sa paie.

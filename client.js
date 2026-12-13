@@ -3,7 +3,7 @@
 
 let V = null;                       // ce que le serveur renvoie pour ce client (prix, commandes…)
 let ID = { client: '', code: '' };  // identifiants du client connecté
-let mode = 'emporter';
+let mode = 'emporter', typeCmd = 'unique';
 const lignes = lignesVides();
 let envoi = false;
 
@@ -25,7 +25,7 @@ function deconnecter() { sessionStorage.removeItem('braises_client'); location.r
 async function recharger() {
   try { V = await api('client_lire', ID); }
   catch (e) { toast(e.message, 'err'); return; }
-  dessinerCartes(); dessinerMode(); majTotal(); dessinerCommandes();
+  dessinerCartes(); dessinerMode(); majTotal(); dessinerCommandes(); dessinerContrats();
   $('#bonjour-client').textContent = `Bonjour ${V.client.nom}. Indique la quantité de chaque marchandise : le prix est celui de ton tarif.`;
 }
 
@@ -58,8 +58,13 @@ function dessinerMode() {
   $('#txt-livraison').textContent = `On te l'apporte : +${fmt(V.majoration)} % sur le total`;
   const liv = mode === 'livraison';
   $('#bloc-lieu').classList.toggle('cache', !liv);
-  $('#lbl-date').textContent = liv ? 'Jour de livraison' : 'Jour du retrait';
+  const ct = typeCmd === 'contrat';
+  $$('#choix-type .choix').forEach(b => b.classList.toggle('actif', b.dataset.type === typeCmd));
+  $('#bloc-contrat').classList.toggle('cache', !ct);
+  $('#lbl-date').textContent = ct ? 'À partir du' : liv ? 'Jour de livraison' : 'Jour du retrait';
   $('#lbl-heure').textContent = liv ? 'Heure de livraison' : 'Heure du retrait';
+  $('#commander').textContent = ct ? 'Proposer le contrat' : 'Passer commande';
+  $('#txt-envoi').textContent = ct ? "Lalorian accepte le contrat une fois. Ensuite, la commande revient toute seule à chaque échéance : tu n'as plus rien à refaire." : "Lalorian reçoit ta commande et l'accepte. Tu suis son état juste en dessous.";
 }
 
 function chiffre() { return chiffrerCommande(lignes, V.prix, mode, V.majoration); }
@@ -78,31 +83,42 @@ function majTotal() {
   $('#r-ligne-maj').classList.toggle('cache', mode !== 'livraison');
   $('#r-maj').textContent = `+ ${argent(c.majoration)} (${fmt(V.majoration)} %)`;
   $('#r-total').textContent = fmt(c.total);
-  $('#r-detail').textContent = n ? `${detailLignes(lignes)}${mode === 'livraison' ? ', livré' : ', à emporter'}.` : 'Aucune marchandise choisie.';
+  $('#r-detail').textContent = n ? `${detailLignes(lignes)}${mode === 'livraison' ? ', livré' : ', à emporter'}${typeCmd === 'contrat' ? ` — ${resumeContrat({ frequence: Number($('#c-freq').value), jour: Number($('#c-jour').value), heure: $('#c-heure').value || '?' })}, à chaque fois` : ''}.` : 'Aucune marchandise choisie.';
   $('#commander').disabled = envoi || !n || !$('#c-heure').value || (mode === 'livraison' && !$('#c-lieu').value.trim());
 }
 
+function dessinerContrats() {
+  const l = V.contrats;
+  $('#mes-contrats').innerHTML = l.length ? `<table class="tableau"><thead><tr><th>Quand</th><th>Commande</th><th>Mode</th><th class="n">À chaque fois</th><th>État</th><th></th></tr></thead><tbody>${l.map(k => `
+    <tr><td>${esc(resumeContrat(k))}<br><small class="note">depuis le ${fmtCourt(k.debut)}</small></td>
+    <td>${esc(detailLignes(k.lignes))}</td><td>${k.mode === 'livraison' ? `Livraison<br><small class="note">${esc(k.lieu)}</small>` : 'À emporter'}</td>
+    <td class="n or">${argent(k.total)}</td>
+    <td><span class="statut ${{ propose: 'attente', actif: 'paye', refuse: 'refuse', termine: 'refuse' }[k.statut]}">${STATUTS_CONTRAT[k.statut]}</span>${k.motif ? `<br><small class="note">${esc(k.motif)}</small>` : ''}</td>
+    <td class="n">${['propose', 'actif'].includes(k.statut) ? `<button class="lien" data-fin-contrat="${k.id}">arrêter</button>` : ''}</td></tr>`).join('')}</tbody></table>` : `<p class="vide">Aucun contrat. Choisis « Contrat régulier » plus haut pour ne plus avoir à refaire ta commande.</p>`;
+}
+
 function dessinerCommandes() {
-  const l = V.commandes;
+  const l = [...V.commandes, ...deroulerContrats(V.contrats, V.statuts, Date.now())].sort((a, b) => b.date - a.date || b.ts - a.ts);
   $('#mes-commandes').innerHTML = l.length ? `<table class="tableau"><thead><tr><th>Pour le</th><th>Commande</th><th>Mode</th><th class="n">Total</th><th>État</th><th></th></tr></thead><tbody>${l.map(c => `
     <tr><td>${fmtCourt(c.date)}<br><small class="note">à ${esc(c.heure)}</small></td>
-    <td>${esc(detailLignes(c.lignes))}${c.note ? `<br><small class="note">« ${esc(c.note)} »</small>` : ''}</td>
+    <td>${esc(detailLignes(c.lignes))}${c.contrat ? ' <span class="statut valide">contrat</span>' : ''}${c.note ? `<br><small class="note">« ${esc(c.note)} »</small>` : ''}</td>
     <td>${c.mode === 'livraison' ? `Livraison<br><small class="note">${esc(c.lieu)}</small>` : 'À emporter'}</td>
     <td class="n or">${argent(c.total)}</td>
     <td><span class="statut ${BADGE[c.statut] || 'attente'}">${STATUTS_COMMANDE[c.statut] || c.statut}</span>${c.motif ? `<br><small class="note">${esc(c.motif)}</small>` : ''}</td>
-    <td class="n">${c.statut === 'attente' ? `<button class="lien" data-annuler-cmd="${c.id}">annuler</button>` : ''}</td></tr>`).join('')}</tbody></table>` : `<p class="vide">Tu n'as pas encore passé de commande.</p>`;
+    <td class="n">${c.statut === 'attente' || (c.contrat && c.statut === 'acceptee') ? `<button class="lien" data-annuler-cmd="${c.id}">${c.contrat ? 'sauter cette fois' : 'annuler'}</button>` : ''}</td></tr>`).join('')}</tbody></table>` : `<p class="vide">Tu n'as pas encore passé de commande.</p>`;
 }
 
 async function commander() {
   if (envoi) return;
   envoi = true; majTotal();
-  const data = { lignes: { ...lignes }, mode, date: dateVersTs($('#c-date').value), heure: $('#c-heure').value, lieu: $('#c-lieu').value.trim(), note: $('#c-note').value.trim() };
+  const data = { lignes: { ...lignes }, mode, date: dateVersTs($('#c-date').value), heure: $('#c-heure').value, lieu: $('#c-lieu').value.trim(), note: $('#c-note').value.trim(), jour: Number($('#c-jour').value), frequence: Number($('#c-freq').value) };
+  const ct = typeCmd === 'contrat';
   try {
-    const r = await api('ecrire', { type: 'commande', data, ...ID });
-    toast(`Commande envoyée : ${argent(r.evt.data.total)}.`);
+    const r = await api('ecrire', { type: ct ? 'contrat' : 'commande', data, ...ID });
+    toast(ct ? `Contrat proposé : ${argent(r.evt.data.total)} ${resumeContrat(r.evt.data)}.` : `Commande envoyée : ${argent(r.evt.data.total)}.`);
     Object.assign(lignes, lignesVides()); $('#c-note').value = '';
     await recharger();
-    $('#p-mes-commandes').scrollIntoView({ behavior: 'smooth' });
+    $(ct ? '#p-mes-contrats' : '#p-mes-commandes').scrollIntoView({ behavior: 'smooth' });
   } catch (e) { toast(e.message, 'err'); }
   envoi = false; majTotal();
 }
@@ -125,11 +141,18 @@ function brancher() {
   });
   $('#charbons').addEventListener('input', e => { const id = e.target.dataset.qte; if (id) { lignes[id] = entier(e.target.value); majTotal(); } });
   $('#choix-mode').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { mode = b.dataset.mode; dessinerMode(); majTotal(); } });
-  ['#c-heure', '#c-lieu', '#c-date'].forEach(s => $(s).addEventListener('input', majTotal));
+  $('#choix-type').addEventListener('click', e => { const b = e.target.closest('[data-type]'); if (b) { typeCmd = b.dataset.type; dessinerMode(); majTotal(); } });
+  ['#c-heure', '#c-lieu', '#c-date', '#c-jour', '#c-freq'].forEach(s => $(s).addEventListener('input', majTotal));
+  $('#mes-contrats').addEventListener('click', async e => {
+    const b = e.target.closest('[data-fin-contrat]'); if (!b) return;
+    if (!confirm('Arrêter ce contrat ? Les prochaines commandes ne seront plus créées.')) return;
+    try { await api('ecrire', { type: 'contrat_fin', data: { ref: b.dataset.finContrat }, ...ID }); toast('Contrat arrêté.'); await recharger(); }
+    catch (err) { toast(err.message, 'err'); }
+  });
   $('#commander').addEventListener('click', commander);
   $('#mes-commandes').addEventListener('click', async e => {
     const b = e.target.closest('[data-annuler-cmd]'); if (!b) return;
-    if (!confirm('Annuler cette commande ?')) return;
+    if (!confirm(b.textContent.includes('sauter') ? 'Sauter cette échéance ? Le contrat continue pour les suivantes.' : 'Annuler cette commande ?')) return;
     try { await api('ecrire', { type: 'commande_annulee', data: { ref: b.dataset.annulerCmd }, ...ID }); toast('Commande annulée.'); await recharger(); }
     catch (err) { toast(err.message, 'err'); }
   });
@@ -140,6 +163,7 @@ function init() {
   if (DEMO) $('#bandeau-demo').classList.remove('cache');
   brancher();
   $('#c-date').value = aujourdhui();
+  $('#c-jour').value = String(((new Date().getDay() + 6) % 7) + 1);
   try { $('#c-nom').value = localStorage.getItem('braises_client_nom') || ''; } catch (e) { /* vide */ }
   let garde = null;
   try { garde = JSON.parse(sessionStorage.getItem('braises_client')); } catch (e) { /* vide */ }

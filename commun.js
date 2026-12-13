@@ -109,14 +109,20 @@ function demoApi(action, p) {
   if (action === 'connexion') { if (!patron) throw new Error('Mot de passe incorrect (démo : demo)'); return { ok: true }; }
   if (action === 'lire') return { ok: true, evts: evts.filter(e => patron || PUBLIC_LECTURE.includes(e.type)) };
   const nouvel = (type, data) => { const e = { id: Math.random().toString(36).slice(2, 10), ts: Date.now(), type, data }; evts.push(e); demoSauver(evts); return { ok: true, evt: e }; };
-  if (action === 'client_connexion' || action === 'client_lire' || (action === 'ecrire' && (p.type === 'commande' || p.type === 'commande_annulee'))) {
+  if (action === 'client_connexion' || action === 'client_lire' || (action === 'ecrire' && ['commande', 'commande_annulee', 'contrat', 'contrat_fin'].includes(p.type))) {
     const S = calculer(evts), c = S.clients[cle(p.client)];
     if (!c || !c.actif || !c.code || c.code !== String(p.code || '')) throw new Error('Nom ou code incorrect (démo : Taverne du Givre / givre)');
     if (action === 'client_connexion') return { ok: true };
     if (action === 'client_lire') return { ok: true, ...vueClient(S, c) };
     if (p.type === 'commande') return nouvel('commande', preparerCommande(S, c, p.data || {}));
+    if (p.type === 'contrat') return nouvel('contrat', preparerContrat(S, c, p.data || {}));
+    if (p.type === 'contrat_fin') {
+      const k = S.contrats.find(x => x.id === (p.data || {}).ref);
+      if (!k || cle(k.client) !== cle(c.nom) || !['propose', 'actif'].includes(k.statut)) throw new Error('Ce contrat est déjà arrêté.');
+      return nouvel('contrat_fin', { ref: k.id, par: 'client' });
+    }
     const cmd = S.commandes.find(x => x.id === (p.data || {}).ref);
-    if (!cmd || cle(cmd.client) !== cle(c.nom) || cmd.statut !== 'attente') throw new Error('Cette commande ne peut plus être annulée.');
+    if (!cmd || cle(cmd.client) !== cle(c.nom) || !(cmd.statut === 'attente' || (cmd.contrat && cmd.statut === 'acceptee'))) throw new Error('Cette commande ne peut plus être annulée.');
     return nouvel('commande_annulee', { ref: cmd.id, client: c.nom });
   }
   if (action === 'ecrire') {
@@ -152,6 +158,7 @@ function demoGraines() {
     e(5, 'client', { nom: 'Taverne du Givre', code: 'givre', tarifs: { pauvre: 3.5, classique: 7, briquette: 0, coke: 0 } }),
     e(5, 'client', { nom: 'Forge de Fortdhiver', code: 'forge', tarifs: { pauvre: 4, classique: 7.5, briquette: 11, coke: 18 } }),
     e(0.5, 'commande', { client: 'Forge de Fortdhiver', lignes: { pauvre: 0, classique: 20, briquette: 5, coke: 2 }, prix: { pauvre: 4, classique: 7.5, briquette: 11, coke: 18 }, mode: 'livraison', date: n + J, heure: '10:00', lieu: 'Forge de Fortdhiver, place du marché', note: 'Déposer près du soufflet', sousTotal: 241, majoration: 36.15, total: 277 }),
+    e(3, 'contrat', { client: 'Taverne du Givre', lignes: { pauvre: 20, classique: 5, briquette: 0, coke: 0 }, prix: { pauvre: 3.5, classique: 7, briquette: 0, coke: 0 }, mode: 'emporter', heure: '09:00', lieu: '', note: '', sousTotal: 105, majoration: 0, total: 105, jour: 2, frequence: 1, debut: n - 3 * J }),
     e(1, 'note', { employe: 'Ulfgar', texte: 'Ta paie est dans le tonneau, derrière le four.' }),
   ];
 }
@@ -187,9 +194,44 @@ function preparerCommande(S, c, d) {
 function vueClient(S, c) {
   return {
     client: { nom: c.nom }, prix: prixPourClient(S, c), majoration: S.reglages.majoration, lieuRetrait: S.reglages.lieuRetrait,
-    commandes: S.commandes.filter(x => cle(x.client) === cle(c.nom)).map(x => ({ id: x.id, ts: x.ts, lignes: x.lignes, prix: x.prix, mode: x.mode, date: x.date, heure: x.heure, lieu: x.lieu, note: x.note, sousTotal: x.sousTotal, majoration: x.majoration, total: x.total, statut: x.statut, motif: x.motif || '' })),
+    contrats: S.contrats.filter(x => cle(x.client) === cle(c.nom)),
+    statuts: Object.fromEntries(Object.entries(S.statutsContrats).filter(([r]) => S.contrats.some(x => cle(x.client) === cle(c.nom) && r.startsWith(x.id + '@')))),
+    commandes: S.commandes.filter(x => !x.contrat && cle(x.client) === cle(c.nom)).map(x => ({ id: x.id, ts: x.ts, lignes: x.lignes, prix: x.prix, mode: x.mode, date: x.date, heure: x.heure, lieu: x.lieu, note: x.note, sousTotal: x.sousTotal, majoration: x.majoration, total: x.total, statut: x.statut, motif: x.motif || '' })),
   };
 }
+// ---------- CONTRATS (commandes qui reviennent toutes seules) ----------
+const JOURS = ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const FREQUENCES = { 1: 'chaque semaine', 2: 'toutes les 2 semaines', 4: 'toutes les 4 semaines' };
+const STATUTS_CONTRAT = { propose: 'Proposé', actif: 'Actif', refuse: 'Refusé', termine: 'Arrêté' };
+const JOUR_MS = 86400000, AVANCE_JOURS = 7;   // les échéances apparaissent 7 jours à l'avance
+function midi(ts) { const d = new Date(ts); d.setHours(12, 0, 0, 0); return d.getTime(); }
+function resumeContrat(c) { return `${FREQUENCES[c.frequence] || 'chaque semaine'}, le ${JOURS[c.jour] || '?'} à ${c.heure}`; }
+// Crée les commandes d'un contrat actif, de son début jusqu'à 7 jours à l'avance.
+// statuts[ref] = dernier changement d'état d'une échéance (acceptée par défaut).
+function deroulerContrats(contrats, statuts, maintenant) {
+  const out = [];
+  for (const c of contrats) {
+    if (!(c.statut === 'actif' || (c.statut === 'termine' && c.actifDepuis))) continue;
+    let d = midi(Math.max(c.debut || 0, c.actifDepuis || 0));
+    const iso = x => ((new Date(x).getDay() + 6) % 7) + 1;
+    let n = 0; while (iso(d) !== c.jour && n++ < 7) d += JOUR_MS;
+    const limite = Math.min(c.fin ? midi(c.fin) : Infinity, midi(maintenant) + AVANCE_JOURS * JOUR_MS);
+    for (let k = 0; d <= limite && k < 400; k++, d = midi(d + 7 * c.frequence * JOUR_MS)) {
+      const j = new Date(d), ref = `${c.id}@${j.getFullYear()}-${String(j.getMonth() + 1).padStart(2, '0')}-${String(j.getDate()).padStart(2, '0')}`;
+      const st = statuts[ref] || {};
+      out.push({ id: ref, ts: d, client: c.client, lignes: c.lignes, prix: c.prix, mode: c.mode, date: d, heure: c.heure, lieu: c.lieu, note: c.note,
+        sousTotal: c.sousTotal, majoration: c.majoration, total: c.total, statut: st.statut || 'acceptee', motif: st.motif || '', statutTs: st.ts, statutId: st.id, contrat: c.id });
+    }
+  }
+  return out;
+}
+function preparerContrat(S, c, d) {
+  const base = preparerCommande(S, c, d);
+  const jour = Math.floor(Number(d.jour)); if (!(jour >= 1 && jour <= 7)) throw new Error('Choisis le jour de la semaine.');
+  const frequence = [1, 2, 4].includes(Number(d.frequence)) ? Number(d.frequence) : 1;
+  return { ...base, jour, frequence, debut: Number(d.date) || Date.now() };
+}
+
 const STATUTS_COMMANDE = { attente: 'En attente', acceptee: 'Acceptée', refusee: 'Refusée', terminee: 'Terminée', annulee: 'Annulée' };
 
 // ---------- CALCULS (Lalorian n'a rien à calculer) ----------
@@ -198,7 +240,7 @@ function calculer(evts) {
   const S = {
     reglages: JSON.parse(JSON.stringify(REGLAGES_DEFAUT)),
     employes: {}, apports: [], ventes: [], paies: [], mouvements: [], ajustements: [],
-    clients: {}, commandes: [], notes: [],
+    clients: {}, commandes: [], notes: [], contrats: [], statutsContrats: {},
     stock: lignesVides(), caisse: 0,
   };
   const parId = {};
@@ -230,8 +272,26 @@ function calculer(evts) {
         parId[e.id] = c; S.commandes.push(c);
         break;
       }
-      case 'commande_statut': { const c = parId[d.ref]; if (c && c.lignes) { c.statut = d.statut; c.motif = d.motif || ''; c.statutTs = e.ts; c.statutId = e.id; } break; }
-      case 'commande_annulee': { const c = parId[d.ref]; if (c && c.lignes && c.statut === 'attente') { c.statut = 'annulee'; c.statutTs = e.ts; } break; }
+      case 'commande_statut': {
+        const c = parId[d.ref];
+        if (c && c.lignes) { c.statut = d.statut; c.motif = d.motif || ''; c.statutTs = e.ts; c.statutId = e.id; }
+        else if (String(d.ref).includes('@')) S.statutsContrats[d.ref] = { statut: d.statut, motif: d.motif || '', ts: e.ts, id: e.id };
+        break;
+      }
+      case 'commande_annulee': {
+        const c = parId[d.ref];
+        if (c && c.lignes && c.statut === 'attente') { c.statut = 'annulee'; c.statutTs = e.ts; }
+        else if (String(d.ref).includes('@') && !['terminee', 'refusee'].includes((S.statutsContrats[d.ref] || {}).statut)) S.statutsContrats[d.ref] = { statut: 'annulee', motif: 'Annulée par le client', ts: e.ts, id: e.id };
+        break;
+      }
+      case 'contrat': {
+        const k = { id: e.id, ts: e.ts, client: normNom(d.client), lignes: { ...lignesVides(), ...d.lignes }, prix: d.prix || {}, mode: d.mode === 'livraison' ? 'livraison' : 'emporter', heure: d.heure || '', lieu: d.lieu || '', note: d.note || '',
+          sousTotal: Number(d.sousTotal) || 0, majoration: Number(d.majoration) || 0, total: Number(d.total) || 0, jour: Number(d.jour) || 1, frequence: Number(d.frequence) || 1, debut: Number(d.debut) || e.ts, statut: 'propose' };
+        parId[e.id] = k; S.contrats.push(k);
+        break;
+      }
+      case 'contrat_statut': { const k = parId[d.ref]; if (k && k.jour && k.statut === 'propose') { k.statut = d.statut === 'actif' ? 'actif' : 'refuse'; k.motif = d.motif || ''; if (k.statut === 'actif') k.actifDepuis = e.ts; k.statutId = e.id; } break; }
+      case 'contrat_fin': { const k = parId[d.ref]; if (k && k.jour && ['propose', 'actif'].includes(k.statut)) { k.statut = k.actifDepuis ? 'termine' : 'refuse'; k.fin = e.ts; k.finId = e.id; k.par = d.par || ''; } break; }
       case 'note': S.notes.push({ id: e.id, ts: e.ts, employe: normNom(d.employe), texte: d.texte || '' }); break;
       case 'employe': { const x = emp(d.nom); x.nom = normNom(d.nom); x.poste = d.poste || x.poste; x.actif = true; x.connu = true; x.depuis = x.depuis || e.ts; break; }
       case 'employe_retire': { const x = emp(d.nom); x.actif = false; break; }
@@ -265,6 +325,8 @@ function calculer(evts) {
     if (a.statut !== 'refuse') x.dernier = Math.max(x.dernier, a.date || a.ts);
   }
   for (const p of S.paies) emp(p.employe).paye += p.montant;
+  // Les contrats actifs créent leurs commandes tout seuls.
+  S.commandes.push(...deroulerContrats(S.contrats, S.statutsContrats, Date.now()));
   // Une commande terminée (livrée ou récupérée) devient une vente : la réserve baisse, la caisse monte.
   for (const c of S.commandes) {
     if (c.statut === 'terminee') S.ventes.push({ id: c.statutId, ts: c.statutTs, client: c.client, lignes: c.lignes, prix: c.prix, total: c.total, commande: c.id, mode: c.mode });
@@ -273,6 +335,7 @@ function calculer(evts) {
   }
   S.commandes.sort((a, b) => b.ts - a.ts);
   S.notes.sort((a, b) => b.ts - a.ts);
+  S.contrats.sort((a, b) => b.ts - a.ts);
   for (const v of S.ventes) for (const t of TYPES) S.stock[t.id] -= Number(v.lignes[t.id]) || 0;
   for (const j of S.ajustements) if (S.stock[j.type] !== undefined) S.stock[j.type] += j.delta;
 

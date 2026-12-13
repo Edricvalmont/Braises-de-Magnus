@@ -8,7 +8,8 @@
 var FEUILLE = 'Journal';
 var TYPES_OK = ['reglages', 'employe', 'employe_retire', 'apport', 'apport_valide', 'apport_refuse',
                 'paie', 'vente', 'mouvement', 'ajustement', 'annuler',
-                'client', 'client_retire', 'commande', 'commande_statut', 'commande_annulee', 'note'];
+                'client', 'client_retire', 'commande', 'commande_statut', 'commande_annulee', 'note',
+                'contrat', 'contrat_statut', 'contrat_fin'];
 var PUBLIC_LECTURE = ['reglages', 'employe', 'employe_retire', 'apport', 'apport_valide', 'apport_refuse', 'paie', 'annuler', 'note'];
 var VENTE_DEFAUT = { pauvre: 4, classique: 8, briquette: 12, coke: 20 };  // doit suivre REGLAGES_DEFAUT de commun.js
 var CHARBONS = ['pauvre', 'classique', 'briquette', 'coke'];
@@ -39,19 +40,43 @@ function traiter(e) {
 
   // ----- Espace client -----
   if (q.action === 'client_connexion' || q.action === 'client_lire' ||
-      (q.action === 'ecrire' && (q.type === 'commande' || q.type === 'commande_annulee'))) {
+      (q.action === 'ecrire' && ['commande', 'commande_annulee', 'contrat', 'contrat_fin'].indexOf(q.type) >= 0)) {
     var E = etatClients(lire());
     var c = E.clients[cle(q.client)];
     if (!c || !c.actif || !c.code || c.code !== String(q.code || '')) { Utilities.sleep(1200); return rep({ ok: false, err: 'Nom ou code incorrect' }); }
     if (q.action === 'client_connexion') return rep({ ok: true });
-    if (q.action === 'client_lire') return rep({ ok: true, client: { nom: c.nom }, prix: prixClient(E, c), majoration: E.majoration, lieuRetrait: E.lieuRetrait,
-      commandes: E.commandes.filter(function (x) { return cle(x.client) === cle(c.nom); }) });
+    var siens = E.contrats.filter(function (x) { return cle(x.client) === cle(c.nom); });
+    if (q.action === 'client_lire') {
+      var statuts = {};
+      Object.keys(E.statutsContrats).forEach(function (r) { siens.forEach(function (k) { if (r.indexOf(k.id + '@') === 0) statuts[r] = E.statutsContrats[r]; }); });
+      return rep({ ok: true, client: { nom: c.nom }, prix: prixClient(E, c), majoration: E.majoration, lieuRetrait: E.lieuRetrait,
+        commandes: E.commandes.filter(function (x) { return cle(x.client) === cle(c.nom); }), contrats: siens, statuts: statuts });
+    }
+    if (q.type === 'contrat') {
+      var k = preparerCommande(E, c, q.data || {});
+      if (typeof k === 'string') return rep({ ok: false, err: k });
+      var jour = Math.floor(Number((q.data || {}).jour));
+      if (!(jour >= 1 && jour <= 7)) return rep({ ok: false, err: 'Choisis le jour de la semaine.' });
+      k.jour = jour; k.frequence = [1, 2, 4].indexOf(Number(q.data.frequence)) >= 0 ? Number(q.data.frequence) : 1; k.debut = Number(q.data.date) || Date.now();
+      return rep({ ok: true, evt: ajouter('contrat', k) });
+    }
+    if (q.type === 'contrat_fin') {
+      var kf = null; siens.forEach(function (x) { if (x.id === (q.data || {}).ref) kf = x; });
+      if (!kf || (kf.statut !== 'propose' && kf.statut !== 'actif')) return rep({ ok: false, err: 'Ce contrat est déjà arrêté.' });
+      return rep({ ok: true, evt: ajouter('contrat_fin', { ref: kf.id, par: 'client' }) });
+    }
     if (q.type === 'commande') {
       var cmd = preparerCommande(E, c, q.data || {});
       if (typeof cmd === 'string') return rep({ ok: false, err: cmd });
       return rep({ ok: true, evt: ajouter('commande', cmd) });
     }
-    var ref = (q.data || {}).ref, trouve = null;
+    var ref = String((q.data || {}).ref || ''), trouve = null;
+    if (ref.indexOf('@') > 0) {   // une échéance de contrat
+      var idk = ref.split('@')[0], st = (E.statutsContrats[ref] || {}).statut;
+      siens.forEach(function (x) { if (x.id === idk && x.statut === 'actif') trouve = x; });
+      if (!trouve || st === 'terminee' || st === 'refusee' || st === 'annulee') return rep({ ok: false, err: 'Cette commande ne peut plus être annulée.' });
+      return rep({ ok: true, evt: ajouter('commande_annulee', { ref: ref, client: c.nom }) });
+    }
     E.commandes.forEach(function (x) { if (x.id === ref) trouve = x; });
     if (!trouve || cle(trouve.client) !== cle(c.nom) || trouve.statut !== 'attente') return rep({ ok: false, err: 'Cette commande ne peut plus être annulée.' });
     return rep({ ok: true, evt: ajouter('commande_annulee', { ref: ref, client: c.nom }) });
@@ -60,7 +85,7 @@ function traiter(e) {
   if (q.action === 'ecrire') {
     if (TYPES_OK.indexOf(q.type) < 0) return rep({ ok: false, err: 'Type inconnu' });
     var data = q.data || {};
-    if (q.type === 'commande' || q.type === 'commande_annulee') return rep({ ok: false, err: 'Réservé aux clients' });
+    if (q.type === 'commande' || q.type === 'commande_annulee' || q.type === 'contrat') return rep({ ok: false, err: 'Réservé aux clients' });
     if (q.type === 'apport') {
       data = nettoyerApport(data);
       if (!data) return rep({ ok: false, err: 'Apport incomplet : il faut un nom et au moins un charbon.' });
@@ -90,7 +115,7 @@ function cle(s) {
 
 // Relit le journal pour connaître les clients, leurs prix et l'état de leurs commandes.
 function etatClients(evts) {
-  var E = { clients: {}, commandes: [], majoration: 15, lieuRetrait: 'Entrepôt des Braises', vente: JSON.parse(JSON.stringify(VENTE_DEFAUT)) };
+  var E = { clients: {}, commandes: [], contrats: [], statutsContrats: {}, majoration: 15, lieuRetrait: 'Entrepôt des Braises', vente: JSON.parse(JSON.stringify(VENTE_DEFAUT)) };
   var annules = {};
   evts.forEach(function (e) { if (e.type === 'annuler') annules[e.data.ref] = true; });
   evts.sort(function (a, b) { return a.ts - b.ts; });
@@ -112,12 +137,27 @@ function etatClients(evts) {
                 sousTotal: d.sousTotal, majoration: d.majoration, total: d.total, statut: 'attente', motif: '' };
       parId[e.id] = c; E.commandes.push(c);
     } else if (e.type === 'commande_statut') {
-      if (parId[d.ref]) { parId[d.ref].statut = d.statut; parId[d.ref].motif = d.motif || ''; }
+      if (parId[d.ref] && parId[d.ref].lignes && !parId[d.ref].jour) { parId[d.ref].statut = d.statut; parId[d.ref].motif = d.motif || ''; }
+      else if (String(d.ref).indexOf('@') > 0) E.statutsContrats[d.ref] = { statut: d.statut, motif: d.motif || '', ts: e.ts, id: e.id };
     } else if (e.type === 'commande_annulee') {
-      if (parId[d.ref] && parId[d.ref].statut === 'attente') parId[d.ref].statut = 'annulee';
+      if (parId[d.ref] && !parId[d.ref].jour && parId[d.ref].statut === 'attente') parId[d.ref].statut = 'annulee';
+      else if (String(d.ref).indexOf('@') > 0) {
+        var s0 = (E.statutsContrats[d.ref] || {}).statut;
+        if (s0 !== 'terminee' && s0 !== 'refusee') E.statutsContrats[d.ref] = { statut: 'annulee', motif: 'Annulée par le client', ts: e.ts, id: e.id };
+      }
+    } else if (e.type === 'contrat') {
+      var k = JSON.parse(JSON.stringify(d)); k.id = e.id; k.ts = e.ts; k.statut = 'propose';
+      parId[e.id] = k; E.contrats.push(k);
+    } else if (e.type === 'contrat_statut') {
+      var k2 = parId[d.ref];
+      if (k2 && k2.jour && k2.statut === 'propose') { k2.statut = d.statut === 'actif' ? 'actif' : 'refuse'; k2.motif = d.motif || ''; if (k2.statut === 'actif') k2.actifDepuis = e.ts; }
+    } else if (e.type === 'contrat_fin') {
+      var k3 = parId[d.ref];
+      if (k3 && k3.jour && (k3.statut === 'propose' || k3.statut === 'actif')) { k3.statut = k3.actifDepuis ? 'termine' : 'refuse'; k3.fin = e.ts; }
     }
   });
   E.commandes.sort(function (a, b) { return b.ts - a.ts; });
+  E.contrats.sort(function (a, b) { return b.ts - a.ts; });
   return E;
 }
 

@@ -20,6 +20,7 @@
       <div class="liens">
         <a href="#p-commande" class="actif cache" data-connecte>Commander</a>
         <a href="#p-mes-commandes" class="cache" data-connecte>Mes commandes</a>
+        <a href="#p-mes-contrats" class="cache" data-connecte>Mes contrats</a>
         <button class="discret cache" id="deconnexion" data-connecte>Se déconnecter</button>
       </div>
     </nav>
@@ -59,9 +60,17 @@
 
     <section class="panneau large">
       <h2>Retrait ou livraison</h2>
+      <div class="choix-mode" id="choix-type" style="margin-bottom:14px">
+        <button type="button" class="choix actif" data-type="unique"><strong>Une seule fois</strong><span>Commande pour un jour précis</span></button>
+        <button type="button" class="choix" data-type="contrat"><strong>Contrat régulier</strong><span>La même commande revient toute seule, sans la refaire</span></button>
+      </div>
       <div class="choix-mode" id="choix-mode">
         <button type="button" class="choix actif" data-mode="emporter"><strong>À emporter</strong><span id="txt-retrait"></span></button>
         <button type="button" class="choix" data-mode="livraison"><strong>Livraison</strong><span id="txt-livraison"></span></button>
+      </div>
+      <div class="ligne-champs cache" id="bloc-contrat" style="margin-top:20px">
+        <label class="champ"><span>Chaque</span><select id="c-jour"><option value="1">lundi</option><option value="2">mardi</option><option value="3">mercredi</option><option value="4">jeudi</option><option value="5">vendredi</option><option value="6">samedi</option><option value="7">dimanche</option></select></label>
+        <label class="champ"><span>Fréquence</span><select id="c-freq"><option value="1">chaque semaine</option><option value="2">toutes les 2 semaines</option><option value="4">toutes les 4 semaines</option></select></label>
       </div>
       <div class="ligne-champs" style="margin-top:20px">
         <label class="champ"><span id="lbl-date">Jour du retrait</span><input type="date" id="c-date"></label>
@@ -86,10 +95,15 @@
         </div>
         <div>
           <button class="bouton plein" id="commander" disabled>Passer commande</button>
-          <p class="note" style="margin-top:12px">Lalorian reçoit ta commande et l'accepte. Tu suis son état juste en dessous.</p>
+          <p class="note" style="margin-top:12px" id="txt-envoi">Lalorian reçoit ta commande et l'accepte. Tu suis son état juste en dessous.</p>
         </div>
       </div>
       <span class="num">03</span>
+    </section>
+
+    <section class="panneau large" id="p-mes-contrats">
+      <h2>Mes contrats</h2>
+      <div id="mes-contrats"></div>
     </section>
 
     <section class="panneau large" id="p-mes-commandes">
