@@ -1,7 +1,7 @@
 'use strict';
 /* =====================================================================
-   Popup en pixel art : le charbonnier vide son sac sur le tas,
-   des braises s'envolent et une pièce d'or apparaît.
+   Popup en pixel art : le Rougegarde vide son sac sur le tas,
+   l'Altmer lance des septims depuis son trône, des braises s'envolent.
    Tout est dessiné ici, pixel par pixel : aucune image à fournir.
    Aperçu sans rien envoyer : ouvrir index.html?apercu
    ===================================================================== */
@@ -9,73 +9,30 @@
 const PIX = (() => {
   const L = 128, H = 64, SOL = 54;          // taille de la scène (en pixels "géants") et hauteur du sol
 
-  // Couleurs du personnage (inspiré de Lorian Tavoriel) : une lettre = une couleur, "." = transparent
-  const PAL = { H: '#2e1c10', h: '#5b3820', j: '#8a5832', s: '#f0c49a', S: '#c98f68', e: '#3fae5a', E: '#1d3a22', u: '#5a4766', U: '#3a2d42', g: '#5d6334', G: '#3d4122', n: '#808850', t: '#5a4c5e', T: '#3e3342', l: '#6b4526', L: '#45291a', y: '#d9a84e', p: '#3a3430', P: '#26201c', f: '#6a4426', F: '#3a2414', k: '#a08c64', K: '#6e5e40', o: '#cbb98e', d: '#d4d4cc', D: '#8a8a86' };
+  // Les personnages : planches dans le dossier images
+  //  rougegarde.png : ligne 1 = marche vers la droite (8 images), ligne 2 = vers la gauche (8 images),
+  //                   ligne 3 = il verse son sac (2 images) ; cases de 104 x 164
+  //  altmer.png     : l'Altmer sur son trône qui lance des septims (8 images) ; cases de 212 x 214
+  const charger = src => { const i = new Image(); i.src = src; return i; };
+  const ROUGE = charger('images/rougegarde.png'), ALTMER = charger('images/altmer.png');
+  const R_L = 104, R_H = 164, R_ECH = 0.23;     // taille du Rougegarde dans la scène
+  const A_L = 212, A_H = 214, A_ECH = 0.19;      // taille de l'Altmer et de son trône
+  const pret = i => i.complete && i.naturalWidth;
+  function rougegarde(n, ligne, x) {
+    if (!pret(ROUGE)) return;
+    ctx.drawImage(ROUGE, n * R_L, ligne * R_H, R_L, R_H, Math.round(x * 4) / 4, SOL - R_H * R_ECH + 1, R_L * R_ECH, R_H * R_ECH);
+  }
+  // Position des pieds dans chaque image (bord gauche, bord droit) et pas à faire pour passer à l'image suivante.
+  // Le pied posé au sol reste immobile d'une image à l'autre : le personnage marche au lieu de glisser.
+  const D_PIEDS = [[11, 87], [28, 66], [24, 72], [10, 86], [12, 88], [20, 80], [24, 71], [11, 88]], D_PAS = [21, 4, 14, -2, 8, 9, 13, 1];
+  const G_PIEDS = [[16, 92], [37, 75], [31, 79], [17, 93], [15, 91], [23, 83], [32, 79], [15, 92]], G_PAS = [-21, -4, -14, 2, -8, -9, -13, -1];
+  const V_PIEDS = [[25, 71], [22, 68]], BOUCHE = [76.0, 114.8];
+  let rg = null, tVerse = -1;
 
-  // Le charbonnier (16 x 24), tourné vers la droite, sac de charbon sur le dos
-  const MARCHE_1 = [
-    '.....H.HHH.H....',
-    '....HHhhhHhHH...',
-    '...HhhjjhhhhH...',
-    '..HhhjhhhhjhhH..',
-    '..HhhhhhhhhhhhH.',
-    '..HhhhhHhsshhH..',
-    '.kHhhhHhssEeSH..',
-    'kkkHhhhhsssssH..',
-    'kokkUuuuuSsH....',
-    'kokkuuuuuuU.....',
-    'kkkgngggguuU....',
-    'KkkgnnggggGls...',
-    'KkkgggggGGtls...',
-    'KKkGgtttytLl....',
-    '.KKGgtLlLlttD...',
-    '..KGgttttttTd...',
-    '...GgtttttTTd...',
-    '..GGGppppppG....',
-    '..G.pppPpppp....',
-    '....ppP..ppp....',
-    '...ppp....pp....',
-    '...fff....ff....',
-    '..ffFf....fff...',
-    '..FFFF....FFFF..',
-  ];
-  const MARCHE_2 = MARCHE_1.slice(0, 18).concat([
-    '.....pppppp.....',
-    '.....ppppp......',
-    '.....pp.pp......',
-    '.....ff.ff......',
-    '....fff.fff.....',
-    '....FFF.FFFF....',
-  ]);
-  const VIDE = [
-    '................',
-    '................',
-    '....H.HHH.H.....',
-    '...HHhhhHhHHkk..',
-    '..HhhjjhhhhHkok.',
-    '..HhjhhhhjhhHkkk',
-    '..HhhhhhhhhhhkoK',
-    '...HhhhhHhssHkkK',
-    '...HhhhHhsEeskKK',
-    '....HhhhhssssKK.',
-    '....UuuuuuuSsK..',
-    '...gnggguuuuss..',
-    '..ggnnggggGl....',
-    '..GgggggGGtl....',
-    '..Ggtttyttl.....',
-    '..GgtLlLltt.....',
-    '...Ggttttttt....',
-    '...GgttttttT....',
-    '...GGppppppG....',
-    '....pppPpppp....',
-    '....ppP..ppp....',
-    '...ppp....pp....',
-    '...fff....fff...',
-    '..FFFF....FFFF..',
-  ];
-  const sansSac = s => s.map(l => l.replace(/[kKo]/g, '.'));
-  const miroir = s => s.map(l => [...l].reverse().join(''));
-  const RETOUR_1 = miroir(sansSac(MARCHE_1)), RETOUR_2 = miroir(sansSac(MARCHE_2));
+  function altmer(n) {
+    if (!pret(ALTMER)) return;
+    ctx.drawImage(ALTMER, n * A_L, 0, A_L, A_H, L - A_L * A_ECH - 1, SOL - A_H * A_ECH + 3, A_L * A_ECH, A_H * A_ECH);
+  }
 
   // Petit générateur pseudo-aléatoire stable (le décor ne bouge pas d'une fois sur l'autre)
   const hasard = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
@@ -84,11 +41,6 @@ const PIX = (() => {
   let ctx, f = 0, tas = 5, morceaux = [], braises = [], minuteur = null, dernier = 0;
 
   const px = (x, y, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); };
-  function sprite(s, x, y) {
-    for (let r = 0; r < s.length; r++) for (let c = 0; c < s[r].length; c++) {
-      const k = s[r][c]; if (k !== '.') px(x + c, y + r, PAL[k]);
-    }
-  }
 
   function decor() {
     // ciel bleu nuit en bandes
@@ -111,7 +63,7 @@ const PIX = (() => {
     for (let i = 0; i < 26; i++) px(Math.floor(hasard(i + 300) * L), SOL + 2 + Math.floor(hasard(i + 400) * 8), '#2e3444');
   }
 
-  const CENTRE = 92;
+  const CENTRE = 62;
   const hauteurTas = () => Math.min(13, 2 + Math.floor(tas / 2));
   function dessinerTas() {
     const h = hauteurTas();
@@ -147,16 +99,24 @@ const PIX = (() => {
     decor();
     dessinerTas();
 
-    // --- le charbonnier ---
-    const haut = SOL - 24;
-    if (f <= 22) sprite(f % 2 ? MARCHE_1 : MARCHE_2, Math.round(-16 + f * 3.7), haut);
-    else if (f <= 42) {
-      const x = 66;
-      sprite(VIDE, x, haut);
-      if (f >= 24 && f <= 36) for (let i = 0; i < 2; i++) morceaux.push({ x: x + 14, y: haut + 9, vx: 0.5 + Math.random() * 0.9, vy: -0.4 - Math.random() * 0.4 });
-    } else {
-      const x = 66 - (f - 43) * 3.2;
-      if (x > -16) sprite(f % 2 ? RETOUR_1 : RETOUR_2, Math.round(x), haut);
+    // --- l'Altmer sur son trône : il lance des septims pendant que le sac se vide ---
+    const t = tVerse < 0 ? -1 : f - tVerse;
+    altmer(t >= 0 && t < 28 ? 1 + Math.floor(t / 2) % 7 : 0);
+
+    // --- le Rougegarde ---
+    const ARRET = 37, E = R_ECH;
+    if (rg.etat === 'arrive') {
+      rougegarde(rg.k, 0, rg.x);
+      rg.x += D_PAS[rg.k] * E; rg.k = (rg.k + 1) % 8;
+      if (rg.x >= ARRET) { rg.etat = 'verse'; tVerse = f + 1; rg.x += (D_PIEDS[rg.k][0] - V_PIEDS[0][0]) * E; }
+    } else if (rg.etat === 'verse') {
+      const v = Math.floor((f - tVerse) / 4) % 2;
+      rougegarde(v, 2, rg.x + (V_PIEDS[0][0] - V_PIEDS[v][0]) * E);
+      if (f - tVerse >= 1 && f - tVerse <= 18) for (let i = 0; i < 2; i++) morceaux.push({ x: rg.x + BOUCHE[0] * E, y: SOL - R_H * E + 1 + BOUCHE[1] * E, vx: 0.1 + Math.random() * 0.6, vy: 0.1 + Math.random() * 0.4 });
+      if (f - tVerse >= 24) { rg.etat = 'repart'; rg.k = 0; rg.x += ((V_PIEDS[0][0] + V_PIEDS[0][1]) - (G_PIEDS[0][0] + G_PIEDS[0][1])) / 2 * E; }
+    } else if (rg.x > -32) {
+      rougegarde(rg.k, 1, rg.x);
+      rg.x += G_PAS[rg.k] * E; rg.k = (rg.k + 1) % 8;
     }
 
     // --- les morceaux de charbon qui tombent ---
@@ -168,7 +128,7 @@ const PIX = (() => {
     });
 
     // --- les braises qui s'envolent ---
-    if (f > 24 && Math.random() < 0.55) braises.push({ x: CENTRE - 6 + Math.random() * 12, y: hautDuTas(), v: 0.4 + Math.random() * 0.5, vie: 12 + Math.random() * 14 });
+    if (tVerse >= 0 && f > tVerse + 2 && Math.random() < 0.55) braises.push({ x: CENTRE - 6 + Math.random() * 12, y: hautDuTas(), v: 0.4 + Math.random() * 0.5, vie: 12 + Math.random() * 14 });
     braises = braises.filter(b => {
       b.y -= b.v; b.x += Math.sin((b.y + f) / 3) * 0.3; b.vie--;
       if (b.vie <= 0) return false;
@@ -177,14 +137,14 @@ const PIX = (() => {
     });
 
     // --- la pièce d'or ---
-    if (f >= 38) piece(Math.max(hautDuTas() - 14, hautDuTas() - 2 - (f - 38) * 1.2) + Math.round(Math.sin(f / 4)));
-    if (f === 40) document.getElementById('px-gain')?.classList.add('visible');
+    if (tVerse >= 0 && f >= tVerse + 14) piece(Math.max(hautDuTas() - 14, hautDuTas() - 2 - (f - tVerse - 14) * 1.2) + Math.round(Math.sin(f / 4)));
+    if (tVerse >= 0 && f === tVerse + 16) document.getElementById('px-gain')?.classList.add('visible');
     f++;
   }
 
   function boucle(t) {
     if (!minuteur) return;
-    if (t - dernier >= 95) { dernier = t; image(); }
+    if (t - dernier >= 80) { dernier = t; image(); }
     minuteur = requestAnimationFrame(boucle);
   }
 
@@ -195,7 +155,7 @@ const PIX = (() => {
     p.id = 'px-popup'; p.className = 'px-popup'; p.hidden = true;
     p.innerHTML = `
       <div class="px-carte" role="dialog" aria-modal="true" aria-labelledby="px-titre">
-        <div class="px-scene"><canvas id="px-canvas" width="${L}" height="${H}"></canvas><div class="px-gain" id="px-gain"></div></div>
+        <div class="px-scene"><canvas id="px-canvas" width="${L * 4}" height="${H * 4}"></canvas><div class="px-gain" id="px-gain"></div></div>
         <h3 id="px-titre">Apport enregistré</h3>
         <p id="px-detail"></p>
         <p class="note" id="px-paie"></p>
@@ -218,7 +178,8 @@ const PIX = (() => {
   function jouer(infos) {
     const p = popup();
     ctx = document.getElementById('px-canvas').getContext('2d');
-    f = 0; tas = 5; morceaux = []; braises = [];
+    ctx.setTransform(4, 0, 0, 4, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    f = 0; tas = 5; morceaux = []; braises = []; rg = { etat: 'arrive', x: -8, k: 0 }; tVerse = -1;
     const g = document.getElementById('px-gain');
     g.classList.remove('visible'); g.textContent = `+${fmt(infos.montant)} ${MONNAIE}`;
     document.getElementById('px-detail').innerHTML = infos.detail || '';
@@ -227,7 +188,7 @@ const PIX = (() => {
     rej.classList.toggle('cache', !infos.apercu);
     rej.onclick = () => jouer(infos);
     p.hidden = false;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { for (let i = 0; i < 60; i++) image(); return; }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { for (let i = 0; i < 90; i++) image(); return; }
     cancelAnimationFrame(minuteur); dernier = 0;
     minuteur = requestAnimationFrame(boucle);
     document.getElementById('px-fermer').focus();
