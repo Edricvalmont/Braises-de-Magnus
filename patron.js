@@ -41,7 +41,77 @@ function toutDessiner() {
   $('#pa-rec').textContent = n; $('#pa-rec').classList.toggle('cache', !n);
   const nbDus = Object.values(S.employes).filter(x => x.du > 0).length;
   $('#pa-paie').textContent = nbDus; $('#pa-paie').classList.toggle('cache', !nbDus);
+  const nc = S.commandes.filter(c => c.statut === 'attente').length;
+  $('#pa-cmd').textContent = nc; $('#pa-cmd').classList.toggle('cache', !nc);
   dessinerBord(); dessinerReceptions(); dessinerPaies(); dessinerVentes(); dessinerEmployes(); dessinerComptes(); dessinerReglages();
+  dessinerCommandes(); dessinerClients(); dessinerNotes();
+}
+
+// ---------- COMMANDES ----------
+const BADGE_CMD = { attente: 'attente', acceptee: 'valide', terminee: 'paye', refusee: 'refuse', annulee: 'refuse' };
+function badgeCmd(c) { return `<span class="statut ${BADGE_CMD[c.statut] || 'attente'}">${STATUTS_COMMANDE[c.statut] || c.statut}</span>`; }
+function dessinerCommandes() {
+  const a = S.commandes.filter(c => c.statut === 'attente' || c.statut === 'acceptee').sort((x, y) => (x.date - y.date) || x.heure.localeCompare(y.heure));
+  $('#liste-commandes').innerHTML = a.length ? a.map(c => {
+    const manque = TYPES.filter(t => c.lignes[t.id] > S.stock[t.id]).map(t => t.nom.toLowerCase());
+    return `<div class="reception">
+      <div class="tete"><strong>${esc(c.client)}</strong><span>${badgeCmd(c)} · reçue le ${fmtHeure(c.ts)}</span></div>
+      <p style="margin:0 0 6px"><strong>${c.mode === 'livraison' ? 'Livraison' : 'À emporter'}</strong> le ${fmtDate(c.date)} à <strong>${esc(c.heure)}</strong>${c.mode === 'livraison' ? ` — ${esc(c.lieu)}` : ` — ${esc(S.reglages.lieuRetrait)}`}</p>
+      <p style="margin:0 0 6px">${esc(detailLignes(c.lignes))}</p>
+      ${c.note ? `<p class="note" style="margin:0 0 6px">« ${esc(c.note)} »</p>` : ''}
+      ${manque.length ? `<p class="note" style="color:var(--rouge);margin:0 0 6px">Réserve insuffisante : ${esc(manque.join(', '))}.</p>` : ''}
+      <div class="pied">
+        <div><span class="etiquette">À encaisser</span> <span class="somme">${argent(c.total)}</span>${c.majoration ? ` <small class="note">dont ${argent(c.majoration)} de livraison</small>` : ''}</div>
+        <div class="actions">
+          <button class="bouton danger petit" data-cmd-refuser="${c.id}">Refuser</button>
+          ${c.statut === 'attente' ? `<button class="bouton petit" data-cmd-statut="acceptee" data-ref="${c.id}">Accepter</button>` : `<button class="bouton petit" data-cmd-statut="terminee" data-ref="${c.id}">Terminée (${c.mode === 'livraison' ? 'livrée' : 'récupérée'})</button>`}
+        </div>
+      </div>
+    </div>`;
+  }).join('') : `<p class="vide">Aucune commande à traiter.</p>`;
+  const h = S.commandes.filter(c => !['attente', 'acceptee'].includes(c.statut)).slice(0, 150);
+  $('#histo-commandes').innerHTML = h.length ? `<table class="tableau"><thead><tr><th>Pour le</th><th>Client</th><th>Commande</th><th>Mode</th><th class="n">Total</th><th>État</th><th></th></tr></thead><tbody>${h.map(c => `
+    <tr><td>${fmtCourt(c.date)} ${esc(c.heure)}</td><td>${esc(c.client)}</td><td>${esc(detailLignes(c.lignes))}${c.motif ? `<br><small class="note">${esc(c.motif)}</small>` : ''}</td>
+    <td>${c.mode === 'livraison' ? 'Livraison' : 'À emporter'}</td><td class="n or">${argent(c.total)}</td><td>${badgeCmd(c)}</td>
+    <td class="n">${c.statutId ? `<button class="lien" data-annuler="${c.statutId}" data-quoi="ce changement (la commande reviendra à son état précédent)">annuler</button>` : ''}</td></tr>`).join('')}</tbody></table>` : `<p class="vide">Aucune commande traitée.</p>`;
+}
+
+// ---------- CLIENTS ----------
+let clientEdite = null;
+function dessinerClients() {
+  const l = Object.values(S.clients).sort((a, b) => (b.actif - a.actif) || a.nom.localeCompare(b.nom));
+  $('#liste-clients').innerHTML = l.length ? `<table class="tableau"><thead><tr><th>Client</th><th>Code</th><th>Ses prix</th><th class="n">Commandes</th><th class="n">Dépensé</th><th></th></tr></thead><tbody>${l.map(c => {
+    const p = prixPourClient(S, c);
+    return `<tr class="${c.actif ? '' : 'annule'}"><td><strong>${esc(c.nom)}</strong></td><td>${esc(c.code || '—')}</td>
+      <td><small>${TYPES.map(t => `${esc(t.court)} ${p[t.id] > 0 ? fmt(p[t.id]) : '<span class="note">—</span>'}`).join(' · ')}</small></td>
+      <td class="n">${c.nbCommandes}</td><td class="n or">${argent(c.depense)}</td>
+      <td class="n">${c.actif ? `<button class="lien" data-cl-modifier="${esc(c.nom)}">modifier</button> · <button class="lien" data-cl-retirer="${esc(c.nom)}">retirer</button>` : `<button class="lien" data-cl-reactiver="${esc(c.nom)}">réactiver</button>`}</td></tr>`;
+  }).join('')}</tbody></table>` : `<p class="vide">Aucun client. Crée le premier ci-dessous.</p>`;
+  if (!$('#v-clients').contains(document.activeElement)) remplirFormClient();
+}
+function remplirFormClient() {
+  const c = clientEdite ? S.clients[cle(clientEdite)] : null;
+  $('#titre-form-client').textContent = c ? `Modifier ${c.nom}` : 'Nouveau client';
+  $('#cl-ok').textContent = c ? 'Enregistrer les modifications' : 'Créer le client';
+  $('#cl-annuler').classList.toggle('cache', !c);
+  $('#cl-nom').value = c ? c.nom : $('#cl-nom').value; $('#cl-nom').readOnly = !!c;
+  $('#cl-code').value = c ? (c.code || '') : $('#cl-code').value;
+  $('#cl-tarifs').innerHTML = TYPES.map(t => {
+    const v = c && c.tarifs && c.tarifs[t.id] !== undefined && c.tarifs[t.id] !== '' ? c.tarifs[t.id] : '';
+    return `<tr><td style="width:50px">${imgType(t)}</td><td>${esc(t.nom)}</td><td>${argent(S.reglages.tarifs[t.id].vente)}</td>
+      <td><input type="number" min="0" step="0.01" data-cl="${t.id}" value="${v}" placeholder="${fmt(S.reglages.tarifs[t.id].vente)}"></td></tr>`;
+  }).join('');
+  $$('#cl-tarifs img').forEach(i => { i.style.width = '34px'; });
+}
+
+// ---------- MOTS POUR LES OUVRIERS ----------
+function dessinerNotes() {
+  const sel = $('#n-employe'), av = sel.value;
+  const act = Object.values(S.employes).filter(x => x.actif).sort((a, b) => a.nom.localeCompare(b.nom));
+  sel.innerHTML = act.map(x => `<option>${esc(x.nom)}</option>`).join('');
+  if (act.some(x => x.nom === av)) sel.value = av;
+  $('#liste-notes').innerHTML = S.notes.length ? `<table class="tableau"><thead><tr><th>Laissé le</th><th>Pour</th><th>Message</th><th></th></tr></thead><tbody>${S.notes.map(n => `
+    <tr><td>${fmtHeure(n.ts)}</td><td>${esc(n.employe)}</td><td>${esc(n.texte)}</td><td class="n"><button class="lien" data-annuler="${n.id}" data-quoi="ce mot (il disparaîtra de la page de ${esc(n.employe)})">retirer</button></td></tr>`).join('')}</tbody></table>` : `<p class="vide">Aucun mot laissé.</p>`;
 }
 
 function dessinerBord() {
@@ -206,6 +276,7 @@ function dessinerReglages() {
     <td class="n or" data-rm="${t.id}"></td></tr>`).join('');
   $$('#r-tarifs img').forEach(i => { i.style.width = '36px'; });
   $('#r-jour').value = r.jourPaie; $('#r-lieu').value = r.lieuPaie; $('#r-lieux').value = r.lieux.join('\n');
+  $('#r-maj').value = r.majoration; $('#r-retrait').value = r.lieuRetrait;
   majMarges();
 }
 function majMarges() {
@@ -299,6 +370,49 @@ function brancher() {
     if (await ecrire('ajustement', { type: t, delta, motif: $('#aj-motif').value.trim().slice(0, 80) || 'Inventaire' }, 'Réserve corrigée.')) { $('#aj-qte').value = ''; $('#aj-motif').value = ''; majEcart(); }
   });
 
+  // Commandes
+  $('#liste-commandes').addEventListener('click', e => {
+    const b = e.target.closest('[data-cmd-statut]');
+    if (b) { const c = S.commandes.find(x => x.id === b.dataset.ref);
+      if (b.dataset.cmdStatut === 'terminee' && c && TYPES.some(t => c.lignes[t.id] > S.stock[t.id]) && !confirm("La réserve ne suffit pas pour cette commande. La terminer quand même ?")) return;
+      ecrire('commande_statut', { ref: b.dataset.ref, statut: b.dataset.cmdStatut }, b.dataset.cmdStatut === 'acceptee' ? 'Commande acceptée.' : 'Commande terminée : vente enregistrée.'); }
+    const r = e.target.closest('[data-cmd-refuser]');
+    if (r) { const motif = prompt('Pourquoi refuser cette commande ? (le client le verra, facultatif)');
+      if (motif !== null) ecrire('commande_statut', { ref: r.dataset.cmdRefuser, statut: 'refusee', motif: motif.slice(0, 120) }, 'Commande refusée.'); }
+  });
+
+  // Clients
+  $('#liste-clients').addEventListener('click', e => {
+    const m = e.target.closest('[data-cl-modifier]');
+    if (m) { clientEdite = m.dataset.clModifier; remplirFormClient(); $('#p-form-client').scrollIntoView({ behavior: 'smooth' }); }
+    const r = e.target.closest('[data-cl-retirer]');
+    if (r && confirm(`Retirer ${r.dataset.clRetirer} ? Il ne pourra plus se connecter. Son historique est conservé.`)) ecrire('client_retire', { nom: r.dataset.clRetirer }, 'Client retiré.');
+    const a = e.target.closest('[data-cl-reactiver]');
+    if (a) { const c = S.clients[cle(a.dataset.clReactiver)]; ecrire('client', { nom: c.nom, code: c.code, tarifs: c.tarifs }, 'Client réactivé.'); }
+  });
+  $('#cl-annuler').addEventListener('click', () => { clientEdite = null; $('#cl-nom').value = ''; $('#cl-code').value = ''; remplirFormClient(); });
+  $('#form-client').addEventListener('submit', async e => {
+    e.preventDefault();
+    const nom = normNom($('#cl-nom').value), code = $('#cl-code').value.trim().slice(0, 40);
+    if (!nom || !code) return;
+    const ex = S.clients[cle(nom)];
+    if (!clientEdite && ex && ex.actif) { toast(`${ex.nom} existe déjà : clique sur « modifier ».`, 'err'); return; }
+    const tarifs = {};
+    $$('[data-cl]').forEach(i => { if (i.value !== '') tarifs[i.dataset.cl] = Math.max(0, Math.round(Number(i.value) * 100) / 100); });
+    document.activeElement?.blur();
+    if (await ecrire('client', { nom, code, tarifs }, clientEdite ? 'Client modifié.' : `Client ${nom} créé.`)) {
+      clientEdite = null; $('#cl-nom').value = ''; $('#cl-code').value = ''; remplirFormClient();
+    }
+  });
+
+  // Mots pour les ouvriers
+  $('#form-note').addEventListener('submit', async e => {
+    e.preventDefault();
+    const employe = $('#n-employe').value, texte = $('#n-texte').value.trim().slice(0, 200);
+    if (!employe || !texte) return;
+    if (await ecrire('note', { employe, texte }, `Mot laissé à ${employe}.`)) $('#n-texte').value = '';
+  });
+
   // Réglages
   $('#r-tarifs').addEventListener('input', majMarges);
   $('#form-reglages').addEventListener('submit', async e => {
@@ -307,7 +421,8 @@ function brancher() {
     for (const t of TYPES) tarifs[t.id] = { achat: prix($(`[data-ra="${t.id}"]`).value), vente: prix($(`[data-rv="${t.id}"]`).value) };
     const lieux = $('#r-lieux').value.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 20);
     document.activeElement?.blur();
-    await ecrire('reglages', { tarifs, jourPaie: $('#r-jour').value.trim(), lieuPaie: $('#r-lieu').value.trim(), lieux: lieux.length ? lieux : REGLAGES_DEFAUT.lieux }, 'Réglages enregistrés.');
+    await ecrire('reglages', { tarifs, jourPaie: $('#r-jour').value.trim(), lieuPaie: $('#r-lieu').value.trim(), lieux: lieux.length ? lieux : REGLAGES_DEFAUT.lieux,
+      majoration: Math.max(0, Number($('#r-maj').value) || 0), lieuRetrait: $('#r-retrait').value.trim() || REGLAGES_DEFAUT.lieuRetrait }, 'Réglages enregistrés.');
   });
 }
 

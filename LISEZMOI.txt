@@ -3,8 +3,12 @@ LES BRAISES DE MAGNUS — gestion de la charbonnerie
 
 FICHIERS
   index.html   Page des employés : nom, charbon apporté, paie (quand, où).
-  patron.html  Espace Lalorian (mot de passe) : réceptions, paies, ventes,
-               employés, comptes, réglages.
+  patron.html  Espace Lalorian (mot de passe) : réceptions, paies, commandes,
+               ventes, employés (et mots pour eux), clients, comptes, réglages.
+  client.html  Espace client (nom + code créés par Lalorian) : commande à emporter
+               ou en livraison (+15 % par défaut), jour et heure, suivi des commandes.
+  client.js    Code de l'espace client.
+  animation.js Popup animée quand un employé déclare son charbon.
   commun.js    Configuration (URL du serveur, types de charbon, valeurs de départ)
                et tous les calculs.
   employe.js   Code de la page des employés.
@@ -29,6 +33,15 @@ METTRE EN LIGNE AVEC LE SERVEUR
   6. git push (GitHub Pages).
   Après une modification de serveur.gs : Déployer > Gérer les déploiements >
   crayon > Nouvelle version (l'URL reste la même).
+
+CLIENTS ET COMMANDES
+  - Onglet Clients : Lalorian crée le client (nom, code, prix). Case vide = prix
+    de vente normal, 0 = marchandise non proposée à ce client.
+  - Le client se connecte sur client.html, choisit sa marchandise, à emporter ou
+    livraison, le jour et l'heure. Le prix est recalculé par le serveur.
+  - Onglet Commandes : Accepter, puis « Terminée » quand c'est livré ou récupéré :
+    la vente est enregistrée, la réserve baisse. Le client voit l'état en direct.
+  - La majoration de livraison et le lieu de retrait se changent dans Réglages.
 
 COMMENT ÇA MARCHE
   - L'employé écrit son nom, ses quantités, et voit tout de suite sa paie.

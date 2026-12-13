@@ -35,9 +35,11 @@ const REGLAGES_DEFAUT = {
   jourPaie: 'Chaque Fredas, au soir',
   lieuPaie: 'Au comptoir des Braises',
   lieux: ['Entrepôt des Braises'],
+  majoration: 15,                       // % ajouté au total quand le client se fait livrer
+  lieuRetrait: 'Entrepôt des Braises',  // où le client vient chercher sa commande
 };
 
-const PUBLIC_LECTURE = ['reglages', 'employe', 'employe_retire', 'apport', 'apport_valide', 'apport_refuse', 'paie', 'annuler'];
+const PUBLIC_LECTURE = ['reglages', 'employe', 'employe_retire', 'apport', 'apport_valide', 'apport_refuse', 'paie', 'annuler', 'note'];
 
 // ---------- OUTILS ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -106,6 +108,17 @@ function demoApi(action, p) {
   const patron = p.mdp === 'demo';
   if (action === 'connexion') { if (!patron) throw new Error('Mot de passe incorrect (démo : demo)'); return { ok: true }; }
   if (action === 'lire') return { ok: true, evts: evts.filter(e => patron || PUBLIC_LECTURE.includes(e.type)) };
+  const nouvel = (type, data) => { const e = { id: Math.random().toString(36).slice(2, 10), ts: Date.now(), type, data }; evts.push(e); demoSauver(evts); return { ok: true, evt: e }; };
+  if (action === 'client_connexion' || action === 'client_lire' || (action === 'ecrire' && (p.type === 'commande' || p.type === 'commande_annulee'))) {
+    const S = calculer(evts), c = S.clients[cle(p.client)];
+    if (!c || !c.actif || !c.code || c.code !== String(p.code || '')) throw new Error('Nom ou code incorrect (démo : Taverne du Givre / givre)');
+    if (action === 'client_connexion') return { ok: true };
+    if (action === 'client_lire') return { ok: true, ...vueClient(S, c) };
+    if (p.type === 'commande') return nouvel('commande', preparerCommande(S, c, p.data || {}));
+    const cmd = S.commandes.find(x => x.id === (p.data || {}).ref);
+    if (!cmd || cle(cmd.client) !== cle(c.nom) || cmd.statut !== 'attente') throw new Error('Cette commande ne peut plus être annulée.');
+    return nouvel('commande_annulee', { ref: cmd.id, client: c.nom });
+  }
   if (action === 'ecrire') {
     if (p.type !== 'apport' && !patron) throw new Error('Réservé à Lalorian');
     const e = { id: Math.random().toString(36).slice(2, 10), ts: Date.now(), type: p.type, data: p.data || {} };
@@ -136,8 +149,48 @@ function demoGraines() {
     e(1, 'mouvement', { libelle: 'Réparation de la meule', montant: -45 }),
     e(0.3, 'apport', { employe: 'Ulfgar', lignes: { pauvre: 0, classique: 25, briquette: 8, coke: 0 }, lieu: 'Entrepôt des Braises', date: n }),
     e(0.1, 'apport', { employe: 'Sigrun', lignes: { pauvre: 5, classique: 0, briquette: 0, coke: 6 }, lieu: 'Entrepôt des Braises', date: n }),
+    e(5, 'client', { nom: 'Taverne du Givre', code: 'givre', tarifs: { pauvre: 3.5, classique: 7, briquette: 0, coke: 0 } }),
+    e(5, 'client', { nom: 'Forge de Fortdhiver', code: 'forge', tarifs: { pauvre: 4, classique: 7.5, briquette: 11, coke: 18 } }),
+    e(0.5, 'commande', { client: 'Forge de Fortdhiver', lignes: { pauvre: 0, classique: 20, briquette: 5, coke: 2 }, prix: { pauvre: 4, classique: 7.5, briquette: 11, coke: 18 }, mode: 'livraison', date: n + J, heure: '10:00', lieu: 'Forge de Fortdhiver, place du marché', note: 'Déposer près du soufflet', sousTotal: 241, majoration: 36.15, total: 277 }),
+    e(1, 'note', { employe: 'Ulfgar', texte: 'Ta paie est dans le tonneau, derrière le four.' }),
   ];
 }
+
+// ---------- CLIENTS ET COMMANDES ----------
+// Prix à l'unité pour un client : sa grille, ou le prix de vente normal si rien n'est indiqué. 0 = non proposé.
+function prixPourClient(S, c) {
+  const p = {};
+  for (const t of TYPES) {
+    const v = c && c.tarifs ? c.tarifs[t.id] : undefined;
+    p[t.id] = v === undefined || v === null || v === '' ? Number(S.reglages.tarifs[t.id].vente) || 0 : Number(v) || 0;
+  }
+  return p;
+}
+function chiffrerCommande(lignes, prixU, mode, maj) {
+  const sous = Math.round(TYPES.reduce((s, t) => s + (Number(lignes[t.id]) || 0) * (Number(prixU[t.id]) || 0), 0) * 100) / 100;
+  const m = mode === 'livraison' ? Math.round(sous * (Number(maj) || 0)) / 100 : 0;
+  return { sousTotal: sous, majoration: m, total: arrondi(sous + m) };
+}
+// Prépare une commande envoyée par un client (même calcul que le serveur).
+function preparerCommande(S, c, d) {
+  const prixU = prixPourClient(S, c), lignes = lignesVides();
+  for (const t of TYPES) lignes[t.id] = prixU[t.id] > 0 ? entier(d.lignes && d.lignes[t.id]) : 0;
+  if (!totalPieces(lignes)) throw new Error('Choisis au moins une marchandise.');
+  const mode = d.mode === 'livraison' ? 'livraison' : 'emporter';
+  const heure = /^\d{2}:\d{2}$/.test(d.heure || '') ? d.heure : '';
+  if (!heure) throw new Error("Indique l'heure souhaitée.");
+  const lieu = String(d.lieu || '').trim().slice(0, 120);
+  if (mode === 'livraison' && !lieu) throw new Error('Indique où te livrer.');
+  return { client: c.nom, lignes, prix: prixU, mode, date: Number(d.date) || Date.now(), heure, lieu: mode === 'livraison' ? lieu : '', note: String(d.note || '').trim().slice(0, 200), ...chiffrerCommande(lignes, prixU, mode, S.reglages.majoration) };
+}
+// Ce qu'un client a le droit de voir : ses prix et ses commandes.
+function vueClient(S, c) {
+  return {
+    client: { nom: c.nom }, prix: prixPourClient(S, c), majoration: S.reglages.majoration, lieuRetrait: S.reglages.lieuRetrait,
+    commandes: S.commandes.filter(x => cle(x.client) === cle(c.nom)).map(x => ({ id: x.id, ts: x.ts, lignes: x.lignes, prix: x.prix, mode: x.mode, date: x.date, heure: x.heure, lieu: x.lieu, note: x.note, sousTotal: x.sousTotal, majoration: x.majoration, total: x.total, statut: x.statut, motif: x.motif || '' })),
+  };
+}
+const STATUTS_COMMANDE = { attente: 'En attente', acceptee: 'Acceptée', refusee: 'Refusée', terminee: 'Terminée', annulee: 'Annulée' };
 
 // ---------- CALCULS (Lalorian n'a rien à calculer) ----------
 function calculer(evts) {
@@ -145,6 +198,7 @@ function calculer(evts) {
   const S = {
     reglages: JSON.parse(JSON.stringify(REGLAGES_DEFAUT)),
     employes: {}, apports: [], ventes: [], paies: [], mouvements: [], ajustements: [],
+    clients: {}, commandes: [], notes: [],
     stock: lignesVides(), caisse: 0,
   };
   const parId = {};
@@ -162,7 +216,23 @@ function calculer(evts) {
         if (d.tarifs) for (const t of TYPES) if (d.tarifs[t.id]) S.reglages.tarifs[t.id] = { ...S.reglages.tarifs[t.id], ...d.tarifs[t.id] };
         for (const k of ['jourPaie', 'lieuPaie']) if (typeof d[k] === 'string') S.reglages[k] = d[k];
         if (Array.isArray(d.lieux) && d.lieux.length) S.reglages.lieux = d.lieux;
+        if (typeof d.lieuRetrait === 'string' && d.lieuRetrait) S.reglages.lieuRetrait = d.lieuRetrait;
+        if (d.majoration !== undefined && Number.isFinite(Number(d.majoration))) S.reglages.majoration = Math.max(0, Number(d.majoration));
         break;
+      case 'client': {
+        const k = cle(d.nom); const ancien = S.clients[k] || { nbCommandes: 0, depense: 0, depuis: e.ts };
+        S.clients[k] = { ...ancien, nom: normNom(d.nom), code: d.code !== undefined ? String(d.code) : ancien.code, tarifs: d.tarifs || ancien.tarifs || {}, actif: true };
+        break;
+      }
+      case 'client_retire': { const c = S.clients[cle(d.nom)]; if (c) c.actif = false; break; }
+      case 'commande': {
+        const c = { id: e.id, ts: e.ts, client: normNom(d.client), lignes: { ...lignesVides(), ...d.lignes }, prix: d.prix || {}, mode: d.mode === 'livraison' ? 'livraison' : 'emporter', date: Number(d.date) || e.ts, heure: d.heure || '', lieu: d.lieu || '', note: d.note || '', sousTotal: Number(d.sousTotal) || 0, majoration: Number(d.majoration) || 0, total: Number(d.total) || 0, statut: 'attente' };
+        parId[e.id] = c; S.commandes.push(c);
+        break;
+      }
+      case 'commande_statut': { const c = parId[d.ref]; if (c && c.lignes) { c.statut = d.statut; c.motif = d.motif || ''; c.statutTs = e.ts; c.statutId = e.id; } break; }
+      case 'commande_annulee': { const c = parId[d.ref]; if (c && c.lignes && c.statut === 'attente') { c.statut = 'annulee'; c.statutTs = e.ts; } break; }
+      case 'note': S.notes.push({ id: e.id, ts: e.ts, employe: normNom(d.employe), texte: d.texte || '' }); break;
       case 'employe': { const x = emp(d.nom); x.nom = normNom(d.nom); x.poste = d.poste || x.poste; x.actif = true; x.connu = true; x.depuis = x.depuis || e.ts; break; }
       case 'employe_retire': { const x = emp(d.nom); x.actif = false; break; }
       case 'apport': {
@@ -195,6 +265,14 @@ function calculer(evts) {
     if (a.statut !== 'refuse') x.dernier = Math.max(x.dernier, a.date || a.ts);
   }
   for (const p of S.paies) emp(p.employe).paye += p.montant;
+  // Une commande terminée (livrée ou récupérée) devient une vente : la réserve baisse, la caisse monte.
+  for (const c of S.commandes) {
+    if (c.statut === 'terminee') S.ventes.push({ id: c.statutId, ts: c.statutTs, client: c.client, lignes: c.lignes, prix: c.prix, total: c.total, commande: c.id, mode: c.mode });
+    const cl = S.clients[cle(c.client)];
+    if (cl) { cl.nbCommandes++; if (c.statut === 'terminee') cl.depense += c.total; }
+  }
+  S.commandes.sort((a, b) => b.ts - a.ts);
+  S.notes.sort((a, b) => b.ts - a.ts);
   for (const v of S.ventes) for (const t of TYPES) S.stock[t.id] -= Number(v.lignes[t.id]) || 0;
   for (const j of S.ajustements) if (S.stock[j.type] !== undefined) S.stock[j.type] += j.delta;
 

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Les Braises de Magnus — Espace client</title>
+<link rel="icon" href="https://images.uesp.net/b/b2/SR-icon-misc-Charcoal.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <nav class="barre">
+      <a class="marque" href="client.html"><strong>Les Braises de Magnus</strong><small>Espace client</small></a>
+      <div class="liens">
+        <a href="#p-commande" class="actif cache" data-connecte>Commander</a>
+        <a href="#p-mes-commandes" class="cache" data-connecte>Mes commandes</a>
+        <button class="discret cache" id="deconnexion" data-connecte>Se déconnecter</button>
+      </div>
+    </nav>
+    <div class="hero-corps">
+      <div class="hero-texte">
+        <div class="points"><i></i><i></i><i></i><i></i></div>
+        <h1>Les Braises<br>de Magnus</h1>
+        <a class="bouton" href="#ecran-connexion" id="hero-bouton">Passer commande</a>
+      </div>
+    </div>
+    <div class="braises" id="braises"></div>
+  </header>
+
+  <div class="bandeau-demo cache" id="bandeau-demo">Mode démo : connecte-toi avec <strong>Taverne du Givre</strong> / code <strong>givre</strong>. <button type="button" id="btn-reinit">Remettre la démo à zéro</button></div>
+
+  <!-- CONNEXION -->
+  <main class="grille" id="ecran-connexion">
+    <section class="panneau large">
+      <h2>Connexion client</h2>
+      <p class="sous">Ton compte est créé par Lalorian. Il t'a donné ton nom de client et ton code.</p>
+      <form class="connexion" id="form-connexion">
+        <label class="champ"><span>Nom du client</span><input type="text" id="c-nom" class="grand" autocomplete="username" required maxlength="40"></label>
+        <label class="champ"><span>Code</span><input type="password" id="c-code" class="grand" autocomplete="current-password" required></label>
+        <button class="bouton plein">Entrer</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- COMMANDE -->
+  <main class="grille cache" id="espace">
+    <section class="panneau large" id="p-commande">
+      <h2>Ta commande</h2>
+      <p class="sous" id="bonjour-client"></p>
+      <div class="charbons" id="charbons"></div>
+      <span class="num">01</span>
+    </section>
+
+    <section class="panneau large">
+      <h2>Retrait ou livraison</h2>
+      <div class="choix-mode" id="choix-mode">
+        <button type="button" class="choix actif" data-mode="emporter"><strong>À emporter</strong><span id="txt-retrait"></span></button>
+        <button type="button" class="choix" data-mode="livraison"><strong>Livraison</strong><span id="txt-livraison"></span></button>
+      </div>
+      <div class="ligne-champs" style="margin-top:20px">
+        <label class="champ"><span id="lbl-date">Jour du retrait</span><input type="date" id="c-date"></label>
+        <label class="champ"><span id="lbl-heure">Heure du retrait</span><input type="time" id="c-heure" required></label>
+      </div>
+      <label class="champ cache" id="bloc-lieu"><span>Où te livrer ?</span><input type="text" id="c-lieu" maxlength="120" placeholder="Ex. : Forge de Fortdhiver, place du marché"></label>
+      <label class="champ"><span>Un mot pour Lalorian (facultatif)</span><textarea id="c-note" rows="2" maxlength="200" placeholder="Ex. : déposer près du soufflet"></textarea></label>
+      <span class="num">02</span>
+    </section>
+
+    <section class="panneau large">
+      <h2>Total</h2>
+      <div class="recap">
+        <div>
+          <div class="info-paie">
+            <div><span>Marchandise</span><strong id="r-sous">0 septims</strong></div>
+            <div id="r-ligne-maj" class="cache"><span>Livraison</span><strong id="r-maj">0 septims</strong></div>
+          </div>
+          <div class="etiquette" style="margin-top:18px">À payer</div>
+          <div class="gros-chiffre"><span class="valeur" id="r-total">0</span><span class="unite">septims</span></div>
+          <div class="note" id="r-detail">Aucune marchandise choisie.</div>
+        </div>
+        <div>
+          <button class="bouton plein" id="commander" disabled>Passer commande</button>
+          <p class="note" style="margin-top:12px">Lalorian reçoit ta commande et l'accepte. Tu suis son état juste en dessous.</p>
+        </div>
+      </div>
+      <span class="num">03</span>
+    </section>
+
+    <section class="panneau large" id="p-mes-commandes">
+      <h2>Mes commandes</h2>
+      <div class="defile" id="mes-commandes"></div>
+      <span class="num">04</span>
+    </section>
+
+    <section class="final">
+      <h2>Tout commence<br>par une braise</h2>
+    </section>
+  </main>
+</div>
+<div class="pied-page">Les Braises de Magnus · Espace client</div>
+
+<script src="commun.js"></script>
+<script src="client.js"></script>
+</body>
+</html>

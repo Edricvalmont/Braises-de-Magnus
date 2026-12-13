@@ -7,8 +7,10 @@
 
 var FEUILLE = 'Journal';
 var TYPES_OK = ['reglages', 'employe', 'employe_retire', 'apport', 'apport_valide', 'apport_refuse',
-                'paie', 'vente', 'mouvement', 'ajustement', 'annuler'];
-var PUBLIC_LECTURE = ['reglages', 'employe', 'employe_retire', 'apport', 'apport_valide', 'apport_refuse', 'paie', 'annuler'];
+                'paie', 'vente', 'mouvement', 'ajustement', 'annuler',
+                'client', 'client_retire', 'commande', 'commande_statut', 'commande_annulee', 'note'];
+var PUBLIC_LECTURE = ['reglages', 'employe', 'employe_retire', 'apport', 'apport_valide', 'apport_refuse', 'paie', 'annuler', 'note'];
+var VENTE_DEFAUT = { pauvre: 4, classique: 8, briquette: 12, coke: 20 };  // doit suivre REGLAGES_DEFAUT de commun.js
 var CHARBONS = ['pauvre', 'classique', 'briquette', 'coke'];
 
 function doGet() {
@@ -35,9 +37,30 @@ function traiter(e) {
     return rep({ ok: true, evts: evts });
   }
 
+  // ----- Espace client -----
+  if (q.action === 'client_connexion' || q.action === 'client_lire' ||
+      (q.action === 'ecrire' && (q.type === 'commande' || q.type === 'commande_annulee'))) {
+    var E = etatClients(lire());
+    var c = E.clients[cle(q.client)];
+    if (!c || !c.actif || !c.code || c.code !== String(q.code || '')) { Utilities.sleep(1200); return rep({ ok: false, err: 'Nom ou code incorrect' }); }
+    if (q.action === 'client_connexion') return rep({ ok: true });
+    if (q.action === 'client_lire') return rep({ ok: true, client: { nom: c.nom }, prix: prixClient(E, c), majoration: E.majoration, lieuRetrait: E.lieuRetrait,
+      commandes: E.commandes.filter(function (x) { return cle(x.client) === cle(c.nom); }) });
+    if (q.type === 'commande') {
+      var cmd = preparerCommande(E, c, q.data || {});
+      if (typeof cmd === 'string') return rep({ ok: false, err: cmd });
+      return rep({ ok: true, evt: ajouter('commande', cmd) });
+    }
+    var ref = (q.data || {}).ref, trouve = null;
+    E.commandes.forEach(function (x) { if (x.id === ref) trouve = x; });
+    if (!trouve || cle(trouve.client) !== cle(c.nom) || trouve.statut !== 'attente') return rep({ ok: false, err: 'Cette commande ne peut plus être annulée.' });
+    return rep({ ok: true, evt: ajouter('commande_annulee', { ref: ref, client: c.nom }) });
+  }
+
   if (q.action === 'ecrire') {
     if (TYPES_OK.indexOf(q.type) < 0) return rep({ ok: false, err: 'Type inconnu' });
     var data = q.data || {};
+    if (q.type === 'commande' || q.type === 'commande_annulee') return rep({ ok: false, err: 'Réservé aux clients' });
     if (q.type === 'apport') {
       data = nettoyerApport(data);
       if (!data) return rep({ ok: false, err: 'Apport incomplet : il faut un nom et au moins un charbon.' });
@@ -45,16 +68,87 @@ function traiter(e) {
       Utilities.sleep(1200);
       return rep({ ok: false, err: 'Réservé à Lalorian' });
     }
-    var verrou = LockService.getScriptLock();
-    verrou.waitLock(15000);
-    try {
-      var ev = { id: Utilities.getUuid().slice(0, 8), ts: Date.now(), type: q.type, data: data };
-      feuille().appendRow([ev.id, new Date(ev.ts), ev.type, JSON.stringify(ev.data), ev.ts]);
-      return rep({ ok: true, evt: ev });
-    } finally { verrou.releaseLock(); }
+    return rep({ ok: true, evt: ajouter(q.type, data) });
   }
 
   return rep({ ok: false, err: 'Action inconnue' });
+}
+
+function ajouter(type, data) {
+  var verrou = LockService.getScriptLock();
+  verrou.waitLock(15000);
+  try {
+    var ev = { id: Utilities.getUuid().slice(0, 8), ts: Date.now(), type: type, data: data };
+    feuille().appendRow([ev.id, new Date(ev.ts), ev.type, JSON.stringify(ev.data), ev.ts]);
+    return ev;
+  } finally { verrou.releaseLock(); }
+}
+
+function cle(s) {
+  return String(s || '').trim().replace(/\s+/g, ' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+// Relit le journal pour connaître les clients, leurs prix et l'état de leurs commandes.
+function etatClients(evts) {
+  var E = { clients: {}, commandes: [], majoration: 15, lieuRetrait: 'Entrepôt des Braises', vente: JSON.parse(JSON.stringify(VENTE_DEFAUT)) };
+  var annules = {};
+  evts.forEach(function (e) { if (e.type === 'annuler') annules[e.data.ref] = true; });
+  evts.sort(function (a, b) { return a.ts - b.ts; });
+  var parId = {};
+  evts.forEach(function (e) {
+    if (annules[e.id]) return;
+    var d = e.data || {};
+    if (e.type === 'reglages') {
+      if (d.tarifs) CHARBONS.forEach(function (t) { if (d.tarifs[t] && d.tarifs[t].vente !== undefined) E.vente[t] = Number(d.tarifs[t].vente) || 0; });
+      if (d.majoration !== undefined && isFinite(Number(d.majoration))) E.majoration = Math.max(0, Number(d.majoration));
+      if (typeof d.lieuRetrait === 'string' && d.lieuRetrait) E.lieuRetrait = d.lieuRetrait;
+    } else if (e.type === 'client') {
+      var k = cle(d.nom), a = E.clients[k] || {};
+      E.clients[k] = { nom: String(d.nom).trim(), code: d.code !== undefined ? String(d.code) : a.code, tarifs: d.tarifs || a.tarifs || {}, actif: true };
+    } else if (e.type === 'client_retire') {
+      if (E.clients[cle(d.nom)]) E.clients[cle(d.nom)].actif = false;
+    } else if (e.type === 'commande') {
+      var c = { id: e.id, ts: e.ts, client: d.client, lignes: d.lignes, prix: d.prix, mode: d.mode, date: d.date, heure: d.heure, lieu: d.lieu, note: d.note,
+                sousTotal: d.sousTotal, majoration: d.majoration, total: d.total, statut: 'attente', motif: '' };
+      parId[e.id] = c; E.commandes.push(c);
+    } else if (e.type === 'commande_statut') {
+      if (parId[d.ref]) { parId[d.ref].statut = d.statut; parId[d.ref].motif = d.motif || ''; }
+    } else if (e.type === 'commande_annulee') {
+      if (parId[d.ref] && parId[d.ref].statut === 'attente') parId[d.ref].statut = 'annulee';
+    }
+  });
+  E.commandes.sort(function (a, b) { return b.ts - a.ts; });
+  return E;
+}
+
+function prixClient(E, c) {
+  var p = {};
+  CHARBONS.forEach(function (t) {
+    var v = c.tarifs ? c.tarifs[t] : undefined;
+    p[t] = (v === undefined || v === null || v === '') ? E.vente[t] : (Number(v) || 0);
+  });
+  return p;
+}
+
+// Même calcul que preparerCommande() dans commun.js : le prix vient du serveur, pas du navigateur du client.
+function preparerCommande(E, c, d) {
+  var prixU = prixClient(E, c), lignes = {}, pieces = 0, sous = 0;
+  CHARBONS.forEach(function (t) {
+    var n = Math.floor(Number(d.lignes && d.lignes[t]));
+    n = prixU[t] > 0 && isFinite(n) && n > 0 ? Math.min(n, 100000) : 0;
+    lignes[t] = n; pieces += n; sous += n * prixU[t];
+  });
+  if (!pieces) return 'Choisis au moins une marchandise.';
+  var mode = d.mode === 'livraison' ? 'livraison' : 'emporter';
+  var heure = /^\d{2}:\d{2}$/.test(d.heure || '') ? d.heure : '';
+  if (!heure) return "Indique l'heure souhaitée.";
+  var lieu = String(d.lieu || '').trim().slice(0, 120);
+  if (mode === 'livraison' && !lieu) return 'Indique où te livrer.';
+  sous = Math.round(sous * 100) / 100;
+  var maj = mode === 'livraison' ? Math.round(sous * E.majoration) / 100 : 0;
+  return { client: c.nom, lignes: lignes, prix: prixU, mode: mode, date: Number(d.date) || Date.now(), heure: heure,
+           lieu: mode === 'livraison' ? lieu : '', note: String(d.note || '').trim().slice(0, 200),
+           sousTotal: sous, majoration: maj, total: Math.round(sous + maj) };
 }
 
 function nettoyerApport(d) {

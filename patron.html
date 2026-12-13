@@ -22,8 +22,10 @@
           <button data-vue="bord" class="actif">Tableau de bord</button>
           <button data-vue="receptions">Réceptions<span class="pastille cache" id="pa-rec"></span></button>
           <button data-vue="paies">Paies<span class="pastille cache" id="pa-paie"></span></button>
+          <button data-vue="commandes">Commandes<span class="pastille cache" id="pa-cmd"></span></button>
           <button data-vue="ventes">Ventes</button>
           <button data-vue="employes">Employés</button>
+          <button data-vue="clients">Clients</button>
           <button data-vue="comptes">Comptes</button>
           <button data-vue="reglages">Réglages</button>
         </span>
@@ -134,6 +136,46 @@
       </section>
     </main>
 
+    <!-- COMMANDES -->
+    <main class="grille vue" id="v-commandes">
+      <section class="panneau large">
+        <h2>Commandes à traiter</h2>
+        <p class="sous">Accepte ou refuse les nouvelles commandes. Quand la marchandise est livrée ou récupérée, clique sur « Terminée » : la vente est enregistrée et la réserve baisse toute seule.</p>
+        <div id="liste-commandes"></div>
+      </section>
+      <section class="panneau large">
+        <h2>Historique des commandes</h2>
+        <div class="defile" id="histo-commandes"></div>
+      </section>
+    </main>
+
+    <!-- CLIENTS -->
+    <main class="grille vue" id="v-clients">
+      <section class="panneau large">
+        <h2>Les clients</h2>
+        <p class="sous">Donne à chaque client son nom et son code : il s'en sert pour se connecter sur la page <a href="client.html">client.html</a>.</p>
+        <div id="liste-clients"></div>
+      </section>
+      <section class="panneau large" id="p-form-client">
+        <h2 id="titre-form-client">Nouveau client</h2>
+        <p class="sous">Case vide = prix de vente normal. 0 = marchandise non proposée à ce client.</p>
+        <form id="form-client" style="max-width:720px">
+          <div class="ligne-champs">
+            <label class="champ"><span>Nom du client</span><input type="text" id="cl-nom" maxlength="40" required placeholder="Ex. : Taverne du Givre"></label>
+            <label class="champ"><span>Code de connexion</span><input type="text" id="cl-code" maxlength="40" required autocomplete="off"></label>
+          </div>
+          <table class="tableau" style="margin:6px 0 22px">
+            <thead><tr><th></th><th>Marchandise</th><th>Prix normal</th><th>Prix pour ce client</th></tr></thead>
+            <tbody id="cl-tarifs"></tbody>
+          </table>
+          <div class="ligne-champs">
+            <button class="bouton plein" id="cl-ok">Créer le client</button>
+            <button type="button" class="bouton second plein cache" id="cl-annuler">Annuler la modification</button>
+          </div>
+        </form>
+      </section>
+    </main>
+
     <!-- EMPLOYÉS -->
     <main class="grille vue" id="v-employes">
       <section class="panneau large">
@@ -149,6 +191,18 @@
           </div>
           <button class="bouton plein">Ajouter</button>
         </form>
+      </section>
+      <section class="panneau large">
+        <h2>Laisser un mot à un ouvrier</h2>
+        <p class="sous">Il le verra en haut de sa page dès qu'il écrira son nom. Ex. : « Ta paie est dans le tonneau ».</p>
+        <form id="form-note" style="max-width:720px">
+          <div class="ligne-champs">
+            <label class="champ"><span>Pour</span><select id="n-employe" required></select></label>
+            <label class="champ"><span>Message</span><input type="text" id="n-texte" maxlength="200" required placeholder="Ta paie est dans le tonneau"></label>
+          </div>
+          <button class="bouton plein">Laisser le mot</button>
+        </form>
+        <div class="defile" id="liste-notes" style="margin-top:22px"></div>
       </section>
     </main>
 
@@ -196,6 +250,10 @@
               <label class="champ"><span>Où a lieu la paie</span><input type="text" id="r-lieu" maxlength="80"></label>
             </div>
             <label class="champ"><span>Lieux de dépôt (un par ligne)</span><textarea id="r-lieux" rows="3"></textarea></label>
+            <div class="ligne-champs">
+              <label class="champ"><span>Majoration pour une livraison (%)</span><input type="number" id="r-maj" min="0" max="500" step="0.5"></label>
+              <label class="champ"><span>Où les clients viennent chercher</span><input type="text" id="r-retrait" maxlength="80"></label>
+            </div>
             <button class="bouton plein">Enregistrer les réglages</button>
           </div>
         </form>

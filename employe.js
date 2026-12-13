@@ -77,6 +77,8 @@ function dessinerCompte() {
   const mes = S.apports.filter(a => cle(a.employe) === cle(nom));
   if (x && x.connu && x.actif) bj.innerHTML = `<div class="bonjour">Bonjour ${esc(x.nom)}</div><p class="note">${esc(x.poste || 'Employé des Braises')}</p>`;
   else bj.innerHTML = `<div class="bonjour">Bonjour ${esc(nom)}</div><p class="note">Tu n'es pas encore dans la liste : Lalorian t'ajoutera à ta première réception.</p>`;
+  const mots = S.notes.filter(n => cle(n.employe) === cle(nom)).slice(0, 3);
+  bj.innerHTML += mots.map(n => `<div class="mot"><p>${esc(n.texte)}</p><small>Mot de Lalorian · ${fmtHeure(n.ts)}</small></div>`).join('');
 
   const attente = x ? x.attente : 0, du = x ? x.du : 0, paye = x ? x.paye : 0;
   const ligne = a => {

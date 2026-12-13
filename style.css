@@ -113,7 +113,8 @@ strong { color: var(--creme); font-weight: 500; }
 /* ---------- CHAMPS ---------- */
 label.champ { display: block; margin-bottom: 14px; }
 label.champ > span { display: block; font-size: 11px; letter-spacing: .1em; color: var(--pale); margin-bottom: 6px; }
-input[type=text], input[type=password], input[type=number], input[type=date], select, textarea {
+input[type=text], input[type=password], input[type=number], input[type=date], input[type=time], select, textarea {
+  color-scheme: dark;
   width: 100%; background: rgba(6, 10, 22, .75); border: 1px solid var(--bord); border-radius: 12px;
   padding: 11px 14px; color: var(--creme); outline: none; transition: border-color .2s, box-shadow .2s;
 }
@@ -299,3 +300,19 @@ select option { background: #111a30; }
 .px-carte h3 { font-size: 24px; color: var(--or-vif); margin-bottom: 6px; }
 .px-carte p { margin: 0 0 8px; }
 .px-carte .bouton { margin-top: 10px; min-width: 160px; }
+
+/* ---------- ESPACE CLIENT ---------- */
+.choix-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.choix { text-align: left; cursor: pointer; padding: 16px 20px; border-radius: 16px; border: 1px solid var(--bord); background: rgba(8, 13, 27, .55); color: var(--texte); transition: .2s; }
+.choix strong { display: block; font-size: 18px; font-weight: 400; margin-bottom: 4px; }
+.choix span { font-size: 12.5px; color: var(--pale); }
+.choix:hover { border-color: var(--bord-fort); }
+.choix.actif { border-color: rgba(235, 205, 148, .7); background: rgba(209, 173, 116, .08); box-shadow: 0 0 0 1px rgba(235, 205, 148, .2), 0 0 30px rgba(224, 150, 60, .12); }
+.choix.actif strong { color: var(--or-vif); }
+@media (max-width: 520px) { .choix-mode { grid-template-columns: 1fr; } }
+
+/* ---------- NOTES POUR LES OUVRIERS ---------- */
+.mot { position: relative; margin: 16px 0 4px; padding: 14px 18px 14px 46px; border-radius: 14px; border: 1px solid rgba(235, 205, 148, .45); background: linear-gradient(160deg, rgba(209, 173, 116, .12), rgba(8, 13, 27, .5)); }
+.mot::before { content: '✉'; position: absolute; left: 16px; top: 12px; font-size: 18px; color: var(--or-vif); }
+.mot p { margin: 0; color: var(--creme); font-size: 15px; }
+.mot small { color: var(--pale); font-size: 11.5px; }
