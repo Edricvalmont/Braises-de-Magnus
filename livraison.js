@@ -1,13 +1,17 @@
 'use strict';
 /* =====================================================================
-   Petite popup en haut de l'écran quand Lalorian accepte une commande :
-   l'Altmer passe sur la route avec sa charrette de charbon.
-   Elle ne bloque rien : on peut cliquer partout pendant qu'elle s'affiche.
-   Planche : images/caleche.png (8 images de 302 x 140 côte à côte)
+   Petite popup en haut de l'écran pour Lalorian. Elle ne bloque rien :
+   on peut cliquer partout pendant qu'elle s'affiche.
+   - scène 'caleche' (commande acceptée) : l'Altmer passe sur la route avec sa charrette.
+     Planche images/caleche.png : 8 images de 302 x 140.
+   - scène 'tresor' (commande terminée) : l'Altmer assis sur ses septims lance des pièces.
+     Planche images/tresor.png : 8 images de 139 x 150.
    ===================================================================== */
 const LIVRAISON = (() => {
-  const IMG = new Image(); IMG.src = 'images/caleche.png';
-  const FL = 302, FH = 140, N = 8;
+  const charger = src => { const i = new Image(); i.src = src; return i; };
+  const IMG = charger('images/caleche.png'), TRESOR = charger('images/tresor.png');
+  const FL = 302, FH = 140, N = 8, TL = 139, TH = 150;
+  let scene = 'caleche', pieces = [];
   const W = 960, H = 200, SOL = 172, DUREE = 5200;   // taille réelle du canvas (affiché à moitié pour rester net)
   let el, ctx, raf = null, t0 = 0, minuteur = null, poussiere = [];
   const hasard = n => { const x = Math.sin(n * 91.7) * 43758.5453; return x - Math.floor(x); };
@@ -51,8 +55,48 @@ const LIVRAISON = (() => {
     }
   }
 
+  function salleDuTresor(e) {
+    ctx.fillStyle = '#0c1326'; ctx.fillRect(0, 0, W, H);
+    const g = ctx.createRadialGradient(W / 2, H * 0.72, 10, W / 2, H * 0.72, 330);
+    g.addColorStop(0, 'rgba(236, 190, 90, .45)'); g.addColorStop(0.45, 'rgba(180, 120, 50, .14)'); g.addColorStop(1, 'rgba(12, 19, 38, 0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // dalles du sol
+    ctx.fillStyle = '#18203a'; ctx.fillRect(0, SOL, W, H - SOL);
+    ctx.fillStyle = '#222c4a';
+    for (let x = 0; x < W; x += 64) ctx.fillRect(x, SOL, 2, H - SOL);
+    ctx.fillRect(0, SOL, W, 2);
+    // petits tas de pièces de part et d'autre
+    for (let i = 0; i < 60; i++) {
+      const cote = i % 2 ? 1 : -1, x = W / 2 + cote * (170 + hasard(i) * 260), y = SOL - 2 - hasard(i + 9) * 10 * (1 - Math.abs(x - W / 2) / 480);
+      ctx.fillStyle = hasard(i + 3) > 0.5 ? '#e9c46a' : '#b8862e'; ctx.fillRect(x, y, 8, 4);
+    }
+  }
+
+  function tresor(e) {
+    salleDuTresor(e);
+    const cycle = 8 * 150 + 500, k = e % cycle, n = Math.min(7, Math.floor(k / 150));
+    // pièces lancées en plus de celles du dessin, quand il lève les bras
+    if (n >= 3 && n <= 5 && Math.random() < 0.8) pieces.push({ x: W / 2 - 10 + Math.random() * 60, y: 70, vx: -3 + Math.random() * 6, vy: -5 - Math.random() * 4, vie: 60 });
+    pieces = pieces.filter(p => {
+      p.vy += 0.35; p.x += p.vx; p.y += p.vy; p.vie--;
+      const larg = [8, 6, 3, 6][Math.floor(p.vie / 3) % 4];
+      ctx.fillStyle = p.vie % 6 < 3 ? '#ffe39a' : '#e9b94e'; ctx.fillRect(p.x - larg / 2, p.y, larg, 8);
+      return p.vie > 0 && p.y < SOL;
+    });
+    if (TRESOR.complete && TRESOR.naturalWidth) {
+      const k2 = 1.2, w = TL * k2, h = TH * k2;
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(TRESOR, n * TL, 0, TL, TH, Math.round(W / 2 - w / 2), SOL - h + 14, w, h);
+    }
+    // étincelles
+    for (let i = 0; i < 10; i++) {
+      if (Math.sin(e / 180 + i * 1.7) > 0.6) { ctx.fillStyle = '#fff1b8'; ctx.fillRect(W / 2 - 200 + hasard(i + 70) * 400, 20 + hasard(i + 80) * 120, 4, 4); }
+    }
+  }
+
   function image(t) {
     const e = t - t0;
+    if (scene === 'tresor') { tresor(e); if (e < DUREE) raf = requestAnimationFrame(image); else raf = null; return; }
     const x = -FL + (e / DUREE) * (W + FL * 1.1);     // la charrette traverse l'écran
     decor(e);
     // poussière soulevée par les roues
@@ -70,9 +114,11 @@ const LIVRAISON = (() => {
     if (e < DUREE) raf = requestAnimationFrame(image); else raf = null;
   }
 
-  // Affiche la popup. titre : texte en gras, detail : petite ligne en dessous.
-  function montrer(titre, detail) {
+  // Affiche la popup. titre : texte en gras, detail : petite ligne en dessous,
+  // sc : 'caleche' (par défaut) ou 'tresor'.
+  function montrer(titre, detail, sc) {
     if (!el) creer();
+    scene = sc === 'tresor' ? 'tresor' : 'caleche'; pieces = [];
     el.querySelector('strong').textContent = titre;
     el.querySelector('span').textContent = detail || '';
     cancelAnimationFrame(raf); clearTimeout(minuteur); poussiere = [];
