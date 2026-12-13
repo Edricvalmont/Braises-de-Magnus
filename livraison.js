@@ -6,10 +6,12 @@
      Planche images/caleche.png : 8 images de 302 x 140.
    - scène 'tresor' (commande terminée) : l'Altmer assis sur ses septims lance des pièces.
      Planche images/tresor.png : 8 images de 139 x 150.
+   - scène 'parchemin' (contrat accepté, entrée ou sortie d'argent) : l'Altmer, mains
+     dans le dos, regarde un parchemin qui s'écrit tout seul. images/parchemin.png : 8 images de 144 x 150.
    ===================================================================== */
 const LIVRAISON = (() => {
   const charger = src => { const i = new Image(); i.src = src; return i; };
-  const IMG = charger('images/caleche.png'), TRESOR = charger('images/tresor.png');
+  const IMG = charger('images/caleche.png'), TRESOR = charger('images/tresor.png'), PARCHEMIN = charger('images/parchemin.png');
   const FL = 302, FH = 140, N = 8, TL = 139, TH = 150;
   let scene = 'caleche', pieces = [];
   const W = 960, H = 200, SOL = 172, DUREE = 5200;   // taille réelle du canvas (affiché à moitié pour rester net)
@@ -94,9 +96,50 @@ const LIVRAISON = (() => {
     }
   }
 
+  function bibliotheque() {
+    ctx.fillStyle = '#0c1326'; ctx.fillRect(0, 0, W, H);
+    const g = ctx.createRadialGradient(W / 2 + 40, H * 0.55, 10, W / 2 + 40, H * 0.55, 300);
+    g.addColorStop(0, 'rgba(120, 160, 255, .22)'); g.addColorStop(0.5, 'rgba(209, 173, 116, .08)'); g.addColorStop(1, 'rgba(12, 19, 38, 0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // étagères de livres de chaque côté
+    const couleurs = ['#3b2a4a', '#2a3a5a', '#4a3324', '#2c4436', '#5a2c2c', '#3a3a52'];
+    for (const x0 of [30, W - 250]) {
+      ctx.fillStyle = '#1a1424'; ctx.fillRect(x0 - 8, 20, 236, SOL - 20);
+      for (let r = 0; r < 3; r++) {
+        const y = 34 + r * 46;
+        ctx.fillStyle = '#2b2030'; ctx.fillRect(x0 - 8, y + 34, 236, 6);
+        for (let x = x0, i = 0; x < x0 + 214; i++) {
+          const l = 10 + Math.floor(hasard(x0 + r * 31 + i) * 10), h = 22 + Math.floor(hasard(x0 + r * 17 + i * 3) * 12);
+          ctx.fillStyle = couleurs[Math.floor(hasard(i + r * 7 + x0) * couleurs.length)]; ctx.fillRect(x, y + 34 - h, l, h);
+          ctx.fillStyle = 'rgba(214, 178, 120, .35)'; ctx.fillRect(x + 2, y + 34 - h + 4, l - 4, 2);
+          x += l + 2;
+        }
+      }
+    }
+    ctx.fillStyle = '#141b30'; ctx.fillRect(0, SOL, W, H - SOL);
+    ctx.fillStyle = '#1e2846'; ctx.fillRect(0, SOL, W, 2);
+  }
+
+  function parchemin(e) {
+    bibliotheque();
+    const cycle = 8 * 220 + 900, n = Math.min(7, Math.floor((e % cycle) / 220));
+    // poussière magique autour du parchemin
+    if (Math.random() < 0.6) pieces.push({ x: W / 2 + 10 + Math.random() * 110, y: 90 + Math.random() * 70, vx: -0.4 + Math.random() * 0.8, vy: -0.6 - Math.random() * 0.6, vie: 40 });
+    pieces = pieces.filter(p => {
+      p.x += p.vx; p.y += p.vy; p.vie--;
+      ctx.fillStyle = p.vie % 8 < 4 ? `rgba(190, 215, 255, ${p.vie / 40})` : `rgba(255, 228, 160, ${p.vie / 40})`; ctx.fillRect(p.x, p.y, 4, 4);
+      return p.vie > 0;
+    });
+    if (PARCHEMIN.complete && PARCHEMIN.naturalWidth) {
+      const k = 1.2, w = 144 * k, h = 150 * k;
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(PARCHEMIN, n * 144, 0, 144, 150, Math.round(W / 2 - w / 2), SOL - h + 10, w, h);
+    }
+  }
+
   function image(t) {
     const e = t - t0;
-    if (scene === 'tresor') { tresor(e); if (e < DUREE) raf = requestAnimationFrame(image); else raf = null; return; }
+    if (scene === 'tresor' || scene === 'parchemin') { (scene === 'tresor' ? tresor : parchemin)(e); if (e < DUREE) raf = requestAnimationFrame(image); else raf = null; return; }
     const x = -FL + (e / DUREE) * (W + FL * 1.1);     // la charrette traverse l'écran
     decor(e);
     // poussière soulevée par les roues
@@ -115,10 +158,10 @@ const LIVRAISON = (() => {
   }
 
   // Affiche la popup. titre : texte en gras, detail : petite ligne en dessous,
-  // sc : 'caleche' (par défaut) ou 'tresor'.
+  // sc : 'caleche' (par défaut), 'tresor' ou 'parchemin'.
   function montrer(titre, detail, sc) {
     if (!el) creer();
-    scene = sc === 'tresor' ? 'tresor' : 'caleche'; pieces = [];
+    scene = ['tresor', 'parchemin'].includes(sc) ? sc : 'caleche'; pieces = [];
     el.querySelector('strong').textContent = titre;
     el.querySelector('span').textContent = detail || '';
     cancelAnimationFrame(raf); clearTimeout(minuteur); poussiere = [];

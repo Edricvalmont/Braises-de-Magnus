@@ -369,7 +369,11 @@ function brancher() {
     e.preventDefault();
     const m = entier($('#m-montant').value) * Number($('#m-sens').value);
     if (!m) return;
-    if (await ecrire('mouvement', { libelle: $('#m-libelle').value.trim().slice(0, 80), montant: m }, 'Enregistré.')) e.target.reset();
+    const libelle = $('#m-libelle').value.trim().slice(0, 80);
+    if (await ecrire('mouvement', { libelle, montant: m }, null)) {
+      e.target.reset();
+      LIVRAISON.montrer(m > 0 ? `Entrée enregistrée : +${fmt(m)} septims` : `Sortie enregistrée : −${fmt(-m)} septims`, `${libelle} · caisse : ${argent(S.caisse)}`, 'parchemin');
+    }
   });
 
   // Réserves
@@ -403,7 +407,9 @@ function brancher() {
   // Contrats
   $('#liste-contrats').addEventListener('click', e => {
     const a = e.target.closest('[data-ct-accepter]');
-    if (a) ecrire('contrat_statut', { ref: a.dataset.ctAccepter, statut: 'actif' }, 'Contrat accepté : les commandes se créeront toutes seules.');
+    if (a) { const k = S.contrats.find(x => x.id === a.dataset.ctAccepter);
+      ecrire('contrat_statut', { ref: a.dataset.ctAccepter, statut: 'actif' }, null)
+        .then(ok => { if (ok && k) LIVRAISON.montrer(`Contrat avec ${k.client} accepté`, `${resumeContrat(k)} · ${argent(k.total)} à chaque fois`, 'parchemin'); }); }
     const r = e.target.closest('[data-ct-refuser]');
     if (r) { const motif = prompt('Pourquoi refuser ce contrat ? (le client le verra, facultatif)');
       if (motif !== null) ecrire('contrat_statut', { ref: r.dataset.ctRefuser, statut: 'refuse', motif: motif.slice(0, 120) }, 'Contrat refusé.'); }
@@ -469,9 +475,11 @@ function init() {
   if (location.href.includes('apercu')) {
     // Les deux popups l'une après l'autre : la charrette (commande acceptée), puis le trésor (commande terminée).
     let tour = 0;
-    const jouer = () => (tour++ % 2 === 0)
-      ? LIVRAISON.montrer('Commande de Taverne du Givre acceptée (aperçu)', `Livraison le ${fmtDate(Date.now() + 86400000)} à 10:00 · 64 septims`)
-      : LIVRAISON.montrer('+64 septims en caisse (aperçu)', 'Commande de Taverne du Givre terminée · vente enregistrée', 'tresor');
+    const jouer = () => [
+      () => LIVRAISON.montrer('Commande de Taverne du Givre acceptée (aperçu)', `Livraison le ${fmtDate(Date.now() + 86400000)} à 10:00 · 64 septims`),
+      () => LIVRAISON.montrer('+64 septims en caisse (aperçu)', 'Commande de Taverne du Givre terminée · vente enregistrée', 'tresor'),
+      () => LIVRAISON.montrer('Contrat avec Taverne du Givre accepté (aperçu)', 'chaque semaine, le mardi à 09:00 · 105 septims à chaque fois', 'parchemin'),
+    ][tour++ % 3]();
     setTimeout(jouer, 400); setInterval(jouer, 7000);
   }
   allumerBraises($('#braises'), 12);
