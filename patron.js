@@ -471,7 +471,7 @@ function allerA(vue) {
 }
 
 function init() {
-  // Aperçu de la popup de livraison sans rien accepter : patron.html?apercu (se rejoue toutes les 7 secondes)
+  // Aperçu de la popup de livraison sans rien accepter : emero.html?apercu (se rejoue toutes les 7 secondes)
   if (location.href.includes('apercu')) {
     // Les deux popups l'une après l'autre : la charrette (commande acceptée), puis le trésor (commande terminée).
     let tour = 0;

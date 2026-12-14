@@ -3,7 +3,7 @@ LES BRAISES DE MAGNUS — gestion de la charbonnerie
 
 FICHIERS
   index.html   Page des employés : nom, charbon apporté, paie (quand, où).
-  patron.html  Espace Lalorian (mot de passe) : réceptions, paies, commandes,
+  emero.html   Espace Lalorian (mot de passe) : réceptions, paies, commandes,
                ventes, employés (et mots pour eux), clients, comptes, réglages.
   client.html  Espace client (nom + code créés par Lalorian) : commande à emporter
                ou en livraison (+15 % par défaut), jour et heure, suivi des commandes.
@@ -65,7 +65,7 @@ La feuille « Journal » garde chaque opération sur une ligne : ne pas la modif
 à la main.
 
 SÉCURITÉ
-  - L'espace Lalorian (patron.html) n'a plus de lien sur le site : donne l'adresse
+  - L'espace Lalorian (emero.html) n'a plus de lien sur le site : donne l'adresse
     à Lalorian seulement. Tout est protégé par le serveur : sans le bon mot de
     passe, le serveur ne renvoie ni ventes, ni caisse, ni clients, ni commandes.
   - Sans mot de passe, le serveur ne donne que la liste des employés et les prix
