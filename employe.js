@@ -101,10 +101,26 @@ function dessinerCompte() {
     </div>`;
 }
 
+// La page ne reçoit que la liste des employés et les réglages, plus les données
+// de l'employé dont le nom est écrit (rien sur les autres).
+let evtsPublics = [], evtsPerso = [], nomCharge = '';
 async function recharger() {
-  try { const r = await api('lire'); S = calculer(r.evts); }
+  try {
+    const nom = normNom($('#nom').value);
+    const [pub, perso] = await Promise.all([api('lire'), nom ? api('employe_lire', { nom }) : Promise.resolve({ evts: [] })]);
+    evtsPublics = pub.evts; evtsPerso = perso.evts; nomCharge = nom;
+    S = calculer([...evtsPublics, ...evtsPerso]);
+  }
   catch (e) { toast(e.message, 'err'); }
   dessinerReglages(); majTotal(); dessinerCompte();
+}
+let attenteNom = null;
+async function chargerEmploye() {
+  const nom = normNom($('#nom').value);
+  if (nom === nomCharge) return;
+  try { const r = nom ? await api('employe_lire', { nom }) : { evts: [] }; if (normNom($('#nom').value) !== nom) return; evtsPerso = r.evts; nomCharge = nom; S = calculer([...evtsPublics, ...evtsPerso]); }
+  catch (e) { toast(e.message, 'err'); }
+  majTotal(); dessinerCompte();
 }
 
 async function envoyer() {
@@ -136,6 +152,7 @@ function init() {
   $('#nom').addEventListener('input', () => {
     try { localStorage.setItem('braises_nom', normNom($('#nom').value)); } catch (e) { /* vide */ }
     majTotal(); dessinerCompte();
+    clearTimeout(attenteNom); attenteNom = setTimeout(chargerEmploye, 450);
   });
   $('#envoyer').addEventListener('click', envoyer);
   dessinerReglages(); majTotal(); dessinerCompte();

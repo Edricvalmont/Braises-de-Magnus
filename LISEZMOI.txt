@@ -63,3 +63,18 @@ COMMENT ÇA MARCHE
 
 La feuille « Journal » garde chaque opération sur une ligne : ne pas la modifier
 à la main.
+
+SÉCURITÉ
+  - L'espace Lalorian (patron.html) n'a plus de lien sur le site : donne l'adresse
+    à Lalorian seulement. Tout est protégé par le serveur : sans le bon mot de
+    passe, le serveur ne renvoie ni ventes, ni caisse, ni clients, ni commandes.
+  - Sans mot de passe, le serveur ne donne que la liste des employés et les prix
+    payés aux employés. Un employé ne reçoit que ses propres apports, paies et mots.
+  - 10 erreurs de mot de passe en une heure bloquent la connexion pendant une
+    heure (même avec le bon mot de passe). Pour débloquer tout de suite : dans
+    Apps Script, choisir la fonction « debloquer » et cliquer sur Exécuter.
+  - Les clients : 8 erreurs de code en une heure bloquent ce client une heure.
+  - Les déclarations d'apport sont limitées (15 par nom, 60 en tout, par 10 min).
+  - Le mot de passe se change dans Paramètres du projet > Propriétés du script >
+    MDP_PATRON (pas besoin de redéployer). Choisis une phrase longue.
+  - Ne partage jamais la feuille Google : elle contient toutes les données.

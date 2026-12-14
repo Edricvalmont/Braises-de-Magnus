@@ -10,7 +10,6 @@ var TYPES_OK = ['reglages', 'employe', 'employe_retire', 'apport', 'apport_valid
                 'paie', 'vente', 'mouvement', 'ajustement', 'annuler',
                 'client', 'client_retire', 'commande', 'commande_statut', 'commande_annulee', 'note',
                 'contrat', 'contrat_statut', 'contrat_fin'];
-var PUBLIC_LECTURE = ['reglages', 'employe', 'employe_retire', 'apport', 'apport_valide', 'apport_refuse', 'paie', 'annuler', 'note'];
 var VENTE_DEFAUT = { pauvre: 4, classique: 8, briquette: 12, coke: 20 };  // doit suivre REGLAGES_DEFAUT de commun.js
 var CHARBONS = ['pauvre', 'classique', 'briquette', 'coke'];
 
@@ -26,24 +25,38 @@ function doPost(e) {
 function traiter(e) {
   var q;
   try { q = JSON.parse(e.postData.contents); } catch (x) { return rep({ ok: false, err: 'Requête illisible' }); }
-  var patron = verifMdp(q.mdp);
+  // Mot de passe de Lalorian : au-delà de 10 erreurs en une heure, plus aucun essai n'est accepté pendant une heure.
+  var essai = typeof q.mdp === 'string' && q.mdp !== '';
+  if (essai && compteur('echecs_patron') >= 10) { return rep({ ok: false, err: 'Trop d\'essais de mot de passe. Réessaie dans une heure.' }); }
+  var patron = essai && verifMdp(q.mdp);
+  if (essai && !patron) { ajouterAuCompteur('echecs_patron', 3600); Utilities.sleep(1500); }
 
   if (q.action === 'connexion') {
-    if (!patron) { Utilities.sleep(1200); return rep({ ok: false, err: 'Mot de passe incorrect' }); }
+    if (!patron) return rep({ ok: false, err: 'Mot de passe incorrect' });
     return rep({ ok: true });
   }
 
+  // Lecture : Lalorian voit tout ; sans mot de passe, seulement les réglages utiles et la liste des employés.
   if (q.action === 'lire') {
-    var evts = lire().filter(function (ev) { return patron || PUBLIC_LECTURE.indexOf(ev.type) >= 0; });
-    return rep({ ok: true, evts: evts });
+    if (patron) return rep({ ok: true, evts: lire() });
+    return rep({ ok: true, evts: lecturePublique(lire()) });
+  }
+
+  // Un employé ne reçoit que ce qui le concerne : ses apports, ses paies, ses mots.
+  if (q.action === 'employe_lire') {
+    var nomE = String(q.nom || '').trim();
+    if (!nomE) return rep({ ok: true, evts: [] });
+    return rep({ ok: true, evts: lectureEmploye(lire(), nomE) });
   }
 
   // ----- Espace client -----
   if (q.action === 'client_connexion' || q.action === 'client_lire' ||
       (q.action === 'ecrire' && ['commande', 'commande_annulee', 'contrat', 'contrat_fin'].indexOf(q.type) >= 0)) {
+    var cleEchec = 'echecs_client_' + cle(q.client).slice(0, 60);
+    if (compteur(cleEchec) >= 8) return rep({ ok: false, err: 'Trop d\'essais. Réessaie dans une heure.' });
     var E = etatClients(lire());
     var c = E.clients[cle(q.client)];
-    if (!c || !c.actif || !c.code || c.code !== String(q.code || '')) { Utilities.sleep(1200); return rep({ ok: false, err: 'Nom ou code incorrect' }); }
+    if (!c || !c.actif || !c.code || c.code !== String(q.code || '')) { ajouterAuCompteur(cleEchec, 3600); Utilities.sleep(1500); return rep({ ok: false, err: 'Nom ou code incorrect' }); }
     if (q.action === 'client_connexion') return rep({ ok: true });
     var siens = E.contrats.filter(function (x) { return cle(x.client) === cle(c.nom); });
     if (q.action === 'client_lire') {
@@ -89,8 +102,12 @@ function traiter(e) {
     if (q.type === 'apport') {
       data = nettoyerApport(data);
       if (!data) return rep({ ok: false, err: 'Apport incomplet : il faut un nom et au moins un charbon.' });
+      if (!patron) {   // anti-abus : 15 déclarations par nom et 60 en tout toutes les 10 minutes
+        var cleNom = 'apports_' + cle(data.employe).slice(0, 60);
+        if (compteur('apports') >= 60 || compteur(cleNom) >= 15) return rep({ ok: false, err: 'Trop de déclarations d\'un coup. Réessaie dans quelques minutes.' });
+        ajouterAuCompteur('apports', 600); ajouterAuCompteur(cleNom, 600);
+      }
     } else if (!patron) {
-      Utilities.sleep(1200);
       return rep({ ok: false, err: 'Réservé à Lalorian' });
     }
     return rep({ ok: true, evt: ajouter(q.type, data) });
@@ -206,6 +223,37 @@ function nettoyerApport(d) {
   return { employe: nom, lignes: lignes, lieu: String(d.lieu || '').slice(0, 80), date: date, note: String(d.note || '').slice(0, 200) };
 }
 
+function compteur(k) { return Number(CacheService.getScriptCache().get(k) || 0); }
+function ajouterAuCompteur(k, secondes) {
+  var c = CacheService.getScriptCache();
+  c.put(k, String(Number(c.get(k) || 0) + 1), secondes);
+}
+
+// Sans mot de passe : la liste des employés et les réglages dont la page des employés a besoin.
+function lecturePublique(evts) {
+  return evts.filter(function (e) { return ['reglages', 'employe', 'employe_retire'].indexOf(e.type) >= 0; }).map(function (e) {
+    if (e.type !== 'reglages') return e;
+    var d = e.data || {}, t = {};
+    if (d.tarifs) CHARBONS.forEach(function (c) { if (d.tarifs[c] && d.tarifs[c].achat !== undefined) t[c] = { achat: d.tarifs[c].achat }; });
+    return { id: e.id, ts: e.ts, type: e.type, data: { tarifs: t, jourPaie: d.jourPaie, lieuPaie: d.lieuPaie, lieux: d.lieux } };
+  });
+}
+
+// Ce qui concerne un seul employé.
+function lectureEmploye(evts, nom) {
+  var k = cle(nom), ids = {};
+  evts.forEach(function (e) {
+    var d = e.data || {};
+    if ((e.type === 'apport' || e.type === 'paie' || e.type === 'note') && cle(d.employe) === k) ids[e.id] = true;
+  });
+  evts.forEach(function (e) {
+    if ((e.type === 'apport_valide' || e.type === 'apport_refuse') && ids[(e.data || {}).ref]) ids[e.id] = true;
+  });
+  return evts.filter(function (e) {
+    return ids[e.id] || (e.type === 'annuler' && ids[(e.data || {}).ref]);
+  });
+}
+
 function verifMdp(m) {
   var vrai = PropertiesService.getScriptProperties().getProperty('MDP_PATRON');
   return !!vrai && typeof m === 'string' && m === vrai;
@@ -260,4 +308,10 @@ function lire() {
 
 function rep(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// À lancer depuis l'éditeur (bouton Exécuter) si Lalorian est bloqué après trop d'erreurs de mot de passe.
+function debloquer() {
+  CacheService.getScriptCache().remove('echecs_patron');
+  Logger.log('Connexion de Lalorian débloquée.');
 }

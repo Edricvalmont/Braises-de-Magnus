@@ -39,7 +39,23 @@ const REGLAGES_DEFAUT = {
   lieuRetrait: 'Entrepôt des Braises',  // où le client vient chercher sa commande
 };
 
-const PUBLIC_LECTURE = ['reglages', 'employe', 'employe_retire', 'apport', 'apport_valide', 'apport_refuse', 'paie', 'annuler', 'note'];
+// Ce que l'on peut lire sans mot de passe (même règle que serveur.gs) :
+// la liste des employés et les réglages utiles à leur page…
+function lecturePublique(evts) {
+  return evts.filter(e => ['reglages', 'employe', 'employe_retire'].includes(e.type)).map(e => {
+    if (e.type !== 'reglages') return e;
+    const d = e.data || {}, t = {};
+    if (d.tarifs) for (const ty of TYPES) if (d.tarifs[ty.id] && d.tarifs[ty.id].achat !== undefined) t[ty.id] = { achat: d.tarifs[ty.id].achat };
+    return { id: e.id, ts: e.ts, type: e.type, data: { tarifs: t, jourPaie: d.jourPaie, lieuPaie: d.lieuPaie, lieux: d.lieux } };
+  });
+}
+// …et, pour un employé, uniquement ce qui le concerne.
+function lectureEmploye(evts, nom) {
+  const k = cle(nom), ids = new Set();
+  for (const e of evts) if (['apport', 'paie', 'note'].includes(e.type) && cle((e.data || {}).employe) === k) ids.add(e.id);
+  for (const e of evts) if (['apport_valide', 'apport_refuse'].includes(e.type) && ids.has((e.data || {}).ref)) ids.add(e.id);
+  return evts.filter(e => ids.has(e.id) || (e.type === 'annuler' && ids.has((e.data || {}).ref)));
+}
 
 // ---------- OUTILS ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -107,7 +123,8 @@ function demoApi(action, p) {
   const evts = demoCharger();
   const patron = p.mdp === 'demo';
   if (action === 'connexion') { if (!patron) throw new Error('Mot de passe incorrect (démo : demo)'); return { ok: true }; }
-  if (action === 'lire') return { ok: true, evts: evts.filter(e => patron || PUBLIC_LECTURE.includes(e.type)) };
+  if (action === 'lire') return { ok: true, evts: patron ? evts : lecturePublique(evts) };
+  if (action === 'employe_lire') return { ok: true, evts: normNom(p.nom) ? lectureEmploye(evts, p.nom) : [] };
   const nouvel = (type, data) => { const e = { id: Math.random().toString(36).slice(2, 10), ts: Date.now(), type, data }; evts.push(e); demoSauver(evts); return { ok: true, evt: e }; };
   if (action === 'client_connexion' || action === 'client_lire' || (action === 'ecrire' && ['commande', 'commande_annulee', 'contrat', 'contrat_fin'].includes(p.type))) {
     const S = calculer(evts), c = S.clients[cle(p.client)];
